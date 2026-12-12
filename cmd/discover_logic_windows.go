@@ -576,7 +576,7 @@ func processWindowsTaskScheduler() bool {
 		printDoneText("Sending to Monitor.io", true)
 	}
 
-	monitors, err = getCronitorApi().PutMonitors(monitors)
+	monitors, err = getMonitorioAPI().PutMonitors(monitors)
 	if err != nil {
 		fatal(err.Error(), 1)
 	}

@@ -20,38 +20,38 @@ func TestWrapDetection(t *testing.T) {
 		command string
 		wrapped bool
 	}{
-		{"plain", `0 * * * * cronitor exec abc123 /usr/bin/true`, "abc123", "/usr/bin/true", true},
-		{"env flag", `0 * * * * cronitor --env prod exec def456 /usr/bin/true`, "def456", "/usr/bin/true", true},
-		{"env equals", `0 * * * * cronitor --env=prod exec def456 /usr/bin/true`, "def456", "/usr/bin/true", true},
-		{"no stdout", `0 * * * * cronitor --no-stdout exec ghi789 /usr/bin/true`, "ghi789", "/usr/bin/true", true},
-		{"env and no stdout", `0 * * * * cronitor --env prod --no-stdout exec k1 /usr/bin/true`, "k1", "/usr/bin/true", true},
-		{"no stdout then env", `0 * * * * cronitor --no-stdout --env prod exec k1 /usr/bin/true`, "k1", "/usr/bin/true", true},
-		{"verbose and hostname", `0 * * * * cronitor -v --hostname my-host exec k2 /bin/echo hello`, "k2", "/bin/echo hello", true},
-		{"hostname equals", `0 * * * * cronitor --hostname=box exec k2 /bin/echo hello`, "k2", "/bin/echo hello", true},
-		{"log and api version", `0 * * * * cronitor --log /var/log/cronitor.log --api-version 2025-11-28 exec k3 /bin/true`, "k3", "/bin/true", true},
-		{"attached short config", `0 * * * * cronitor -c/tmp/cronitor.json exec k4 /bin/true`, "k4", "/bin/true", true},
-		{"path prefix", `0 * * * * /usr/local/bin/cronitor exec jkl012 /usr/bin/true`, "jkl012", "/usr/bin/true", true},
-		{"dot slash", `0 * * * * ./cronitor exec abc /bin/true`, "abc", "/bin/true", true},
-		{"exe", `0 * * * * cronitor.exe exec abc /bin/true`, "abc", "/bin/true", true},
-		{"exe path and env", `0 * * * * /usr/local/bin/cronitor.exe --env X exec abc /bin/true`, "abc", "/bin/true", true},
-		{"no stdout after exec", `0 * * * * cronitor exec --no-stdout d3x0c1 /path/to/command.sh`, "d3x0c1", "/path/to/command.sh", true},
-		{"unparseable tail", `0 * * * * cronitor exec k1 echo don't`, "k1", "echo don't", true},
-		{"monicli", `0 * * * * monicli exec k1 /bin/true`, "k1", "/bin/true", true},
-		{"monicli path and env", `0 * * * * /usr/local/bin/monicli --env prod exec --no-stdout k1 /bin/true`, "k1", "/bin/true", true},
-		{"monicli exe", `0 * * * * monicli.exe exec k1 /bin/true`, "k1", "/bin/true", true},
-		{"command args", `0 * * * * cronitor exec abc /usr/bin/true --flag arg`, "abc", "/usr/bin/true --flag arg", true},
-		{"end of flags", `0 * * * * cronitor exec -- k1 /bin/true`, "k1", "/bin/true", true},
-		{"exec inside command", `0 * * * * cronitor exec abc /bin/echo exec me`, "abc", "/bin/echo exec me", true},
-		{"reboot with flags", `@reboot cronitor --env prod exec abc /usr/bin/true`, "abc", "/usr/bin/true", true},
+		{"plain", `0 * * * * monicli exec abc123 /usr/bin/true`, "abc123", "/usr/bin/true", true},
+		{"env flag", `0 * * * * monicli --env prod exec def456 /usr/bin/true`, "def456", "/usr/bin/true", true},
+		{"env equals", `0 * * * * monicli --env=prod exec def456 /usr/bin/true`, "def456", "/usr/bin/true", true},
+		{"no stdout", `0 * * * * monicli --no-stdout exec ghi789 /usr/bin/true`, "ghi789", "/usr/bin/true", true},
+		{"env and no stdout", `0 * * * * monicli --env prod --no-stdout exec k1 /usr/bin/true`, "k1", "/usr/bin/true", true},
+		{"no stdout then env", `0 * * * * monicli --no-stdout --env prod exec k1 /usr/bin/true`, "k1", "/usr/bin/true", true},
+		{"verbose and hostname", `0 * * * * monicli -v --hostname my-host exec k2 /bin/echo hello`, "k2", "/bin/echo hello", true},
+		{"hostname equals", `0 * * * * monicli --hostname=box exec k2 /bin/echo hello`, "k2", "/bin/echo hello", true},
+		{"log and api version", `0 * * * * monicli --log /var/log/monicli.log --api-version 2025-11-28 exec k3 /bin/true`, "k3", "/bin/true", true},
+		{"attached short config", `0 * * * * monicli -c/tmp/config.json exec k4 /bin/true`, "k4", "/bin/true", true},
+		{"path prefix", `0 * * * * /usr/local/bin/monicli exec jkl012 /usr/bin/true`, "jkl012", "/usr/bin/true", true},
+		{"dot slash", `0 * * * * ./monicli exec abc /bin/true`, "abc", "/bin/true", true},
+		{"exe", `0 * * * * monicli.exe exec abc /bin/true`, "abc", "/bin/true", true},
+		{"exe path and env", `0 * * * * /usr/local/bin/monicli.exe --env X exec abc /bin/true`, "abc", "/bin/true", true},
+		{"no stdout after exec", `0 * * * * monicli exec --no-stdout d3x0c1 /path/to/command.sh`, "d3x0c1", "/path/to/command.sh", true},
+		{"unparseable tail", `0 * * * * monicli exec k1 echo don't`, "k1", "echo don't", true},
+		{"legacy cronitor", `0 * * * * cronitor exec k1 /bin/true`, "k1", "/bin/true", true},
+		{"legacy cronitor path and env", `0 * * * * /usr/local/bin/cronitor --env prod exec --no-stdout k1 /bin/true`, "k1", "/bin/true", true},
+		{"legacy cronitor exe", `0 * * * * cronitor.exe exec k1 /bin/true`, "k1", "/bin/true", true},
+		{"command args", `0 * * * * monicli exec abc /usr/bin/true --flag arg`, "abc", "/usr/bin/true --flag arg", true},
+		{"end of flags", `0 * * * * monicli exec -- k1 /bin/true`, "k1", "/bin/true", true},
+		{"exec inside command", `0 * * * * monicli exec abc /bin/echo exec me`, "abc", "/bin/echo exec me", true},
+		{"reboot with flags", `@reboot monicli --env prod exec abc /usr/bin/true`, "abc", "/usr/bin/true", true},
 		{"not wrapped", `0 * * * * /usr/bin/true --flag`, "", "/usr/bin/true --flag", false},
-		{"suffix is not the binary", `0 * * * * notcronitor exec abc /bin/true`, "", "notcronitor exec abc /bin/true", false},
-		{"cronitor-helper", `0 * * * * cronitor-helper exec abc /bin/true`, "", "cronitor-helper exec abc /bin/true", false},
-		{"unknown flag takes no value", `0 * * * * cronitor --bogus v exec k1 /bin/true`, "", "cronitor --bogus v exec k1 /bin/true", false},
-		{"discover subcommand", `30 * * * * cronitor discover /etc/crontab`, "", "cronitor discover /etc/crontab", false},
-		{"simple quotes kept", `0 * * * * cronitor exec abc echo "hi there"`, "abc", `echo "hi there"`, true},
-		{"quoted simple word kept", `0 * * * * cronitor exec k1 'my script.sh'`, "k1", `'my script.sh'`, true},
-		{"escaped word kept", `0 * * * * cronitor exec k1 \%`, "k1", `\%`, true},
-		{"quoted key", `0 * * * * cronitor exec 'k1' /bin/true`, "k1", "/bin/true", true},
+		{"suffix is not the binary", `0 * * * * notmonicli exec abc /bin/true`, "", "notmonicli exec abc /bin/true", false},
+		{"monicli-helper", `0 * * * * monicli-helper exec abc /bin/true`, "", "monicli-helper exec abc /bin/true", false},
+		{"unknown flag takes no value", `0 * * * * monicli --bogus v exec k1 /bin/true`, "", "monicli --bogus v exec k1 /bin/true", false},
+		{"discover subcommand", `30 * * * * monicli discover /etc/crontab`, "", "monicli discover /etc/crontab", false},
+		{"simple quotes kept", `0 * * * * monicli exec abc echo "hi there"`, "abc", `echo "hi there"`, true},
+		{"quoted simple word kept", `0 * * * * monicli exec k1 'my script.sh'`, "k1", `'my script.sh'`, true},
+		{"escaped word kept", `0 * * * * monicli exec k1 \%`, "k1", `\%`, true},
+		{"quoted key", `0 * * * * monicli exec 'k1' /bin/true`, "k1", "/bin/true", true},
 		{"legacy quoted complex", `0 * * * * cronitor exec k1 "cd /tmp && echo \"hi\""`, "k1", `cd /tmp && echo "hi"`, true},
 	}
 
@@ -75,7 +75,7 @@ func TestWrapDetection(t *testing.T) {
 }
 
 func TestComplexCommandRoundTrip(t *testing.T) {
-	withCronitorEnv(t, "")
+	withMonitorioEnv(t, "")
 	commands := []string{
 		`cd /tmp && echo "hi"`,
 		`cd /tmp && echo 'hi'`,
@@ -117,11 +117,11 @@ func TestComplexCommandRoundTrip(t *testing.T) {
 }
 
 func TestQuotedWordRoundTrip(t *testing.T) {
-	withCronitorEnv(t, "")
+	withMonitorioEnv(t, "")
 
 	lines := []string{
-		`0 * * * * cronitor exec k1 'my script.sh'`,
-		`0 * * * * cronitor exec k1 \%`,
+		`0 * * * * monicli exec k1 'my script.sh'`,
+		`0 * * * * monicli exec k1 \%`,
 	}
 	for _, line := range lines {
 		t.Run(line, func(t *testing.T) {
@@ -161,7 +161,7 @@ func TestUnmonitoredLineRoundTrip(t *testing.T) {
 // TestRawCommandIsKept checks that the command bytes from the file are reused
 // while the command is not edited, and that an edit wins.
 func TestRawCommandIsKept(t *testing.T) {
-	withCronitorEnv(t, "")
+	withMonitorioEnv(t, "")
 	tests := []struct {
 		name, line string
 		edit       func(*Line)
@@ -171,11 +171,11 @@ func TestRawCommandIsKept(t *testing.T) {
 			func(l *Line) { l.Code = "NEW" }, `0 * * * * monicli exec NEW "/opt/my script.sh"`},
 		{"wrap keeps spaces in quotes", `0 * * * * echo "a  b"`,
 			func(l *Line) { l.Code = "NEW" }, `0 * * * * monicli exec NEW echo "a  b"`},
-		{"wrapped keeps spaces in quotes", `0 * * * * cronitor exec k1 echo "a  b"`,
-			func(l *Line) {}, `0 * * * * cronitor exec k1 echo "a  b"`},
-		{"key change keeps tail", `0 * * * * cronitor exec k1 echo "a  b"`,
-			func(l *Line) { l.Code = "NEW" }, `0 * * * * cronitor exec NEW echo "a  b"`},
-		{"disable unquotes complex", `0 * * * * cronitor exec k1 'cd /tmp && ls'`,
+		{"wrapped keeps spaces in quotes", `0 * * * * monicli exec k1 echo "a  b"`,
+			func(l *Line) {}, `0 * * * * monicli exec k1 echo "a  b"`},
+		{"key change keeps tail", `0 * * * * monicli exec k1 echo "a  b"`,
+			func(l *Line) { l.Code = "NEW" }, `0 * * * * monicli exec NEW echo "a  b"`},
+		{"disable unquotes complex", `0 * * * * monicli exec k1 'cd /tmp && ls'`,
 			func(l *Line) { l.Code = "" }, `0 * * * * cd /tmp && ls`},
 		{"wrap keeps spaces in complex", `0 2 * * * echo "two  spaces"   >  /dev/null; echo after-redirect`,
 			func(l *Line) { l.Code = "K" }, `0 2 * * * monicli exec K 'echo "two  spaces"   >  /dev/null; echo after-redirect'`},
@@ -185,8 +185,8 @@ func TestRawCommandIsKept(t *testing.T) {
 			func(l *Line) { l.Code = "K" }, `0 6 * * * monicli exec K printf '%s\n' a b | tr a-z A-Z`},
 		{"edit unwrapped", `0 * * * * echo "a  b"`,
 			func(l *Line) { l.CommandToRun = "/bin/other" }, `0 * * * * /bin/other`},
-		{"edit wrapped", `0 * * * * cronitor exec k1 echo "a  b"`,
-			func(l *Line) { l.CommandToRun = "/bin/other" }, `0 * * * * cronitor exec k1 /bin/other`},
+		{"edit wrapped", `0 * * * * monicli exec k1 echo "a  b"`,
+			func(l *Line) { l.CommandToRun = "/bin/other" }, `0 * * * * monicli exec k1 /bin/other`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -208,7 +208,7 @@ func TestRawCommandIsKept(t *testing.T) {
 // bare %) and removes the backslash from \%. The wrap must keep that cut in
 // the same place and must not add or remove escapes.
 func TestWrappedPercent(t *testing.T) {
-	withCronitorEnv(t, "")
+	withMonitorioEnv(t, "")
 
 	tests := []struct{ command, want string }{
 		{`cat%hello`, `monicli exec k1 cat%hello`},
@@ -241,32 +241,32 @@ func TestWrappedPercent(t *testing.T) {
 }
 
 func TestSyncFlagsMergeIntoPrefix(t *testing.T) {
-	withCronitorEnv(t, "prod")
+	withMonitorioEnv(t, "prod")
 
 	cases := []struct{ in, want string }{
 		{
-			`0 * * * * cronitor exec k1 /bin/true`,
-			`0 * * * * cronitor --env prod exec --no-stdout k1 /bin/true`,
+			`0 * * * * monicli exec k1 /bin/true`,
+			`0 * * * * monicli --env prod exec --no-stdout k1 /bin/true`,
 		},
 		{
-			`5 * * * * /opt/cronitor --env staging -c alt.json exec k2 /bin/echo hello`,
-			`5 * * * * /opt/cronitor --env staging -c alt.json exec --no-stdout k2 /bin/echo hello`,
+			`5 * * * * /opt/monicli --env staging -c alt.json exec k2 /bin/echo hello`,
+			`5 * * * * /opt/monicli --env staging -c alt.json exec --no-stdout k2 /bin/echo hello`,
 		},
 		{
-			`10 * * * * /opt/cronitor --env staging -c alt.json --no-stdout exec k3 /bin/true`,
-			`10 * * * * /opt/cronitor --env staging -c alt.json exec --no-stdout k3 /bin/true`,
+			`10 * * * * /opt/monicli --env staging -c alt.json --no-stdout exec k3 /bin/true`,
+			`10 * * * * /opt/monicli --env staging -c alt.json exec --no-stdout k3 /bin/true`,
 		},
 		{
-			`15 * * * * cronitor --no-stdout exec k4 /bin/true`,
-			`15 * * * * cronitor --env prod exec --no-stdout k4 /bin/true`,
+			`15 * * * * monicli --no-stdout exec k4 /bin/true`,
+			`15 * * * * monicli --env prod exec --no-stdout k4 /bin/true`,
 		},
 		{
-			`20 * * * * /opt/cronitor   --env staging exec k5 /bin/true`,
-			`20 * * * * /opt/cronitor --env staging exec --no-stdout k5 /bin/true`,
+			`20 * * * * /opt/monicli   --env staging exec k5 /bin/true`,
+			`20 * * * * /opt/monicli --env staging exec --no-stdout k5 /bin/true`,
 		},
 		{
-			`25 * * * * /usr/local/bin/monicli exec k6 /bin/true`,
-			`25 * * * * /usr/local/bin/monicli --env prod exec --no-stdout k6 /bin/true`,
+			`25 * * * * /usr/local/bin/cronitor exec k6 /bin/true`,
+			`25 * * * * /usr/local/bin/cronitor --env prod exec --no-stdout k6 /bin/true`,
 		},
 	}
 	for _, tc := range cases {
@@ -350,11 +350,11 @@ func parseJobLine(t *testing.T, line string) *Line {
 	return jobs[0]
 }
 
-func withCronitorEnv(t *testing.T, env string) {
+func withMonitorioEnv(t *testing.T, env string) {
 	t.Helper()
-	prev := viper.GetString("CRONITOR_ENV")
-	viper.Set("CRONITOR_ENV", env)
-	t.Cleanup(func() { viper.Set("CRONITOR_ENV", prev) })
+	prev := viper.GetString("MONITORIO_ENV")
+	viper.Set("MONITORIO_ENV", env)
+	t.Cleanup(func() { viper.Set("MONITORIO_ENV", prev) })
 }
 
 func jobLines(ct *Crontab) []*Line {

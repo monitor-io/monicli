@@ -398,7 +398,7 @@ func init() {
 }
 
 // newAPIKeyClient is the API client for key endpoints. Its log lines go
-// through redactAPIKeyLogMessage, so --verbose and CRONITOR_LOG never record
+// through redactAPIKeyLogMessage, so --verbose and MONITORIO_LOG never record
 // a key value. Keys named on the command line are remembered as secrets
 // before the request (rememberAPIKey), which covers the URL path and error
 // strings. Keys seen in a response body are remembered too, so a later

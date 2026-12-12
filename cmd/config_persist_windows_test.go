@@ -13,8 +13,8 @@ import (
 )
 
 func TestPersistConfigFile_NewFileGetsOwnerACL(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"new"}`)); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"new"}`)); err != nil {
 		t.Fatal(err)
 	}
 	world, err := windowsGrantsWorldRead(path)
@@ -27,8 +27,8 @@ func TestPersistConfigFile_NewFileGetsOwnerACL(t *testing.T) {
 }
 
 func TestPersistConfigFile_WorldReadableKeepsACL(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"keep-me"}`), 0644); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"keep-me"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := grantEveryoneRead(path); err != nil {
@@ -36,7 +36,7 @@ func TestPersistConfigFile_WorldReadableKeepsACL(t *testing.T) {
 	}
 
 	_, stderr := captureOutput(t, func() {
-		if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"keep-me","CRONITOR_ENV":"keep-env"}`)); err != nil {
+		if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"keep-me","MONITORIO_ENV":"keep-env"}`)); err != nil {
 			t.Errorf("world-readable persist should succeed: %v", err)
 		}
 	})

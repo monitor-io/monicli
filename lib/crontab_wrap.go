@@ -64,7 +64,7 @@ func cutAfterFields(s string, n int) (prefix, tail string) {
 	return prefix, s[i:]
 }
 
-var cronitorValueFlags = map[string]bool{
+var cliValueFlags = map[string]bool{
 	"config": true, "c": true,
 	"env":     true,
 	"api-key": true, "k": true,
@@ -76,23 +76,23 @@ var cronitorValueFlags = map[string]bool{
 	"api-version": true,
 }
 
-var cronitorBoolFlags = map[string]bool{
+var cliBoolFlags = map[string]bool{
 	"verbose": true, "v": true,
 	"use-dev":   true,
 	"no-stdout": true,
 	"help":      true, "h": true,
 }
 
-// unwrapCronitorExec parses `cronitor [flags] exec [flags] <key> [command]`.
+// unwrapExec parses `monicli [flags] exec [flags] <key> [command]` (and legacy `cronitor ...`).
 // prefix is the original text through the key so Write can emit it unchanged.
-func unwrapCronitorExec(raw string) (code, command, prefix string, noStdout, ok bool) {
+func unwrapExec(raw string) (code, command, prefix string, noStdout, ok bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", "", "", false, false
 	}
 
 	var keyIndex int
-	code, keyIndex, noStdout, ok = detectCronitorWrap(strings.Fields(raw))
+	code, keyIndex, noStdout, ok = detectExecWrap(strings.Fields(raw))
 	if !ok {
 		return "", "", "", false, false
 	}
@@ -131,8 +131,8 @@ func commandFromTail(tail string) string {
 	return words[0] + stdin
 }
 
-func detectCronitorWrap(words []string) (code string, keyIndex int, noStdout, ok bool) {
-	if len(words) < 3 || !isCronitorBinary(words[0]) {
+func detectExecWrap(words []string) (code string, keyIndex int, noStdout, ok bool) {
+	if len(words) < 3 || !isMonicliBinary(words[0]) {
 		return "", 0, false, false
 	}
 
@@ -178,7 +178,7 @@ func isExecArgFlag(tok string) bool {
 	if name == tok {
 		name = strings.TrimPrefix(tok, "-")
 	}
-	return cronitorBoolFlags[name] || cronitorValueFlags[name]
+	return cliBoolFlags[name] || cliValueFlags[name]
 }
 
 func isCLIFlag(tok string) bool {
@@ -192,11 +192,11 @@ func flagConsumesNext(tok string, words []string, i int) bool {
 	if strings.Contains(tok, "=") || (!strings.HasPrefix(tok, "--") && len(tok) > 2) {
 		return false
 	}
-	return cronitorValueFlags[strings.TrimLeft(tok, "-")] && i+1 < len(words) && words[i+1] != "exec"
+	return cliValueFlags[strings.TrimLeft(tok, "-")] && i+1 < len(words) && words[i+1] != "exec"
 }
 
-// isCronitorBinary matches the CLI under its current and future name.
-func isCronitorBinary(token string) bool {
+// isMonicliBinary matches monicli and the legacy cronitor binary name.
+func isMonicliBinary(token string) bool {
 	base := strings.ToLower(path.Base(strings.ReplaceAll(token, `\`, "/")))
 	base = strings.TrimSuffix(base, ".exe")
 	return base == "cronitor" || base == "monicli"
@@ -216,7 +216,7 @@ func replacePrefixKey(prefix, code string) string {
 }
 
 // insertSyncFlags adds a missing --env before exec and puts --no-stdout after
-// exec. An --env already on the line wins over CRONITOR_ENV. A --no-stdout
+// exec. An --env already on the line wins over MONITORIO_ENV. A --no-stdout
 // that was before exec is moved after it, where the exec command accepts it.
 func insertSyncFlags(prefix string, noStdout bool) string {
 	words := strings.Fields(prefix)

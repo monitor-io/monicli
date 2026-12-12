@@ -241,7 +241,7 @@ func (c *Crontab) Parse(noAutoDiscover bool) (error, int) {
 			Crontab:        c.lightweightCopy(),
 		}
 
-		if code, unwrapped, prefix, noStdout, ok := unwrapCronitorExec(rawCommand); ok {
+		if code, unwrapped, prefix, noStdout, ok := unwrapExec(rawCommand); ok {
 			line.Code = code
 			line.CommandToRun = unwrapped
 			line.wrapPrefix = prefix
@@ -469,12 +469,12 @@ type Line struct {
 	Ignored        bool
 	Mon            Monitor
 	Crontab        Crontab
-	wrapPrefix     string   // cronitor prefix through the key, from parse
+	wrapPrefix     string   // exec prefix through the key, from parse
 	rawCommand     string   // exact command field from the file, after any run-as user
 	parsedCommand  string   // CommandToRun as parsed; a different value means it was edited
 	rawTail        string   // shim: bytes after the key, including the separator; otherwise the job text
 	marker         string   // shim: CRONITOR= or MONITORIO=, as parsed
-	shimSettings   []string // shim: CRONITOR_ENV=... words after the key
+	shimSettings   []string // shim: MONITORIO_ENV=... words after the key
 	Integration    string   `json:"-"`
 }
 

@@ -29,7 +29,7 @@ func lsACL(t *testing.T, path string) string {
 }
 
 func TestDarwinACL_ReadOnPlainFileIsNotAnError(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{}`), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -40,13 +40,13 @@ func TestDarwinACL_ReadOnPlainFileIsNotAnError(t *testing.T) {
 	if has {
 		t.Fatal("fresh file reported an ACL")
 	}
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"h"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"h"}`)); err != nil {
 		t.Fatalf("plain save failed: %v", err)
 	}
 }
 
 func TestDarwinACL_ExplicitGrantSurvivesSaveAndRestrictDropsIt(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{}`), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -57,14 +57,14 @@ func TestDarwinACL_ExplicitGrantSurvivesSaveAndRestrictDropsIt(t *testing.T) {
 		t.Skip("ACL not applied by chmod +a on this volume")
 	}
 
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"h"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"h"}`)); err != nil {
 		t.Fatalf("save with ACL failed: %v", err)
 	}
 	if !grantsEveryoneRead(t, path) {
 		t.Errorf("explicit grant lost across a normal save:\n%s", lsACL(t, path))
 	}
 
-	if err := persistConfigFileMode(path, []byte(`{"CRONITOR_HOSTNAME":"h"}`), true); err != nil {
+	if err := persistConfigFileMode(path, []byte(`{"MONITORIO_HOSTNAME":"h"}`), true); err != nil {
 		t.Fatalf("--restrict failed: %v", err)
 	}
 	if grantsEveryoneRead(t, path) {
@@ -74,7 +74,7 @@ func TestDarwinACL_ExplicitGrantSurvivesSaveAndRestrictDropsIt(t *testing.T) {
 
 func TestDarwinACL_InheritedDirectoryGrantIsNotAdded(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "cronitor.json")
+	path := filepath.Join(dir, "config.json")
 	if err := os.WriteFile(path, []byte(`{}`), 0640); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestDarwinACL_InheritedDirectoryGrantIsNotAdded(t *testing.T) {
 		t.Skip("directory ACL not inherited on this volume")
 	}
 
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"h"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"h"}`)); err != nil {
 		t.Fatalf("save failed: %v", err)
 	}
 	if grantsEveryoneRead(t, path) {

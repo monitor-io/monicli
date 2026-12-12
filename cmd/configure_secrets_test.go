@@ -45,7 +45,7 @@ func resetConfigureTestState(t *testing.T) {
 
 func TestConfigureOutput_RedactsAPIAndPingKeys(t *testing.T) {
 	resetConfigureTestState(t)
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	viper.Set(varConfig, path)
 	viper.Set(varApiKey, testAPIKey)
 	viper.Set(varPingApiKey, testPingKey)
@@ -100,7 +100,7 @@ func TestConfigureOutput_VerboseDoesNotDumpSecrets(t *testing.T) {
 
 func TestConfigure_WritesNewKeyWithoutDroppingSettings(t *testing.T) {
 	resetConfigureTestState(t)
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	viper.Set(varConfig, path)
 	viper.Set(varApiKey, testAPIKey)
 	viper.Set(varHostname, "keep-hostname")
@@ -144,7 +144,7 @@ func TestInitConfig_ReportsUnreadableConfigFile(t *testing.T) {
 	})
 
 	// A directory at the config path exists but cannot be read as a file.
-	dir := filepath.Join(t.TempDir(), "cronitor.json")
+	dir := filepath.Join(t.TempDir(), "config.json")
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -172,8 +172,8 @@ func TestInitConfig_UnreadableWarningDoesNotEchoFileContents(t *testing.T) {
 
 	// Malformed JSON that still contains a secret-looking value. Parser
 	// diagnostics must not reproduce any of the file's text.
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_API_KEY": "`+testAPIKey+`" trailing garbage`), 0600); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_API_KEY": "`+testAPIKey+`" trailing garbage`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	viper.Set(varConfig, path)
@@ -186,8 +186,8 @@ func TestInitConfig_UnreadableWarningDoesNotEchoFileContents(t *testing.T) {
 	}
 
 	// Same check through a parser that quotes source lines in its errors.
-	yamlPath := filepath.Join(t.TempDir(), "cronitor.yaml")
-	if err := os.WriteFile(yamlPath, []byte("CRONITOR_API_KEY: "+testAPIKey+"\n  bad: [unclosed\n"), 0600); err != nil {
+	yamlPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(yamlPath, []byte("MONITORIO_API_KEY: "+testAPIKey+"\n  bad: [unclosed\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	viper.Set(varConfig, yamlPath)
@@ -253,8 +253,8 @@ func executeConfigure(t *testing.T, args ...string) (stdout, stderr string, code
 
 func TestConfigure_EnvSuppliedKeyClearsManagedMetadata(t *testing.T) {
 	resetConfigureTestState(t)
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	envKey := "cronitor_env_configure_SECRET_not-real"
+	path := filepath.Join(t.TempDir(), "config.json")
+	envKey := "monitorio_env_configure_SECRET_not-real"
 	writeManagedConfigureFile(t, path, testAPIKey, "cli-testhost")
 
 	t.Setenv(varApiKey, envKey)
@@ -288,7 +288,7 @@ func TestConfigure_EnvSuppliedKeyClearsManagedMetadata(t *testing.T) {
 
 func TestConfigure_EnvSameKeyKeepsManagedMetadata(t *testing.T) {
 	resetConfigureTestState(t)
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	writeManagedConfigureFile(t, path, testAPIKey, "cli-testhost")
 
 	t.Setenv(varApiKey, testAPIKey)
@@ -315,7 +315,7 @@ func TestConfigure_EnvSameKeyKeepsManagedMetadata(t *testing.T) {
 
 func TestConfigure_ApiKeyFlagClearsManagedMetadata(t *testing.T) {
 	resetConfigureTestState(t)
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	writeManagedConfigureFile(t, path, testAPIKey, "cli-testhost")
 	viper.Set(varConfig, path)
 	viper.Set(varApiKey, testAPIKey)

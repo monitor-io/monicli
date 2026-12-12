@@ -13,7 +13,7 @@ import (
 var connectTaskScheduler = taskmaster.Connect
 
 // GetNextRunFromMonitorKey returns the NextRunTime timestamp from Windows
-// Task Scheduler. Since each `cronitor ping` call is run independently,
+// Task Scheduler. Since each `monicli ping` call is run independently,
 // this call can't be memoized, regardless of how expensive it is.
 //
 // The next run time is optional, so this never stops the job from running.

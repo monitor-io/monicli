@@ -20,7 +20,7 @@ const (
 )
 
 func TestPersistConfigFile_PreservesNonSecretSettings(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	first := ConfigFile{
 		ApiKey:      "old-key-not-real",
 		Hostname:    "keep-hostname",
@@ -67,8 +67,8 @@ func TestPersistConfigFile_PreservesNonSecretSettings(t *testing.T) {
 }
 
 func TestPersistConfigFile_AtomicFailureLeavesOriginal(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	original := []byte(`{"CRONITOR_HOSTNAME":"original-valid"}`)
+	path := filepath.Join(t.TempDir(), "config.json")
+	original := []byte(`{"MONITORIO_HOSTNAME":"original-valid"}`)
 	if err := persistConfigFile(path, original); err != nil {
 		t.Fatalf("initial persist: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestPersistConfigFile_AtomicFailureLeavesOriginal(t *testing.T) {
 	}
 	defer func() { persistTestHook = nil }()
 
-	err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"should-not-be-written"}`))
+	err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"should-not-be-written"}`))
 	if err == nil {
 		t.Fatal("expected persist to fail")
 	}
@@ -102,7 +102,7 @@ func TestPersistConfigFile_AtomicFailureLeavesOriginal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if strings.Contains(e.Name(), ".cronitor-config-") {
+		if strings.Contains(e.Name(), ".monicli-config-") {
 			t.Errorf("temp file left behind: %s", e.Name())
 		}
 	}
@@ -111,10 +111,10 @@ func TestPersistConfigFile_AtomicFailureLeavesOriginal(t *testing.T) {
 func TestPersistConfigFile_RejectsSymlink(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target.json")
-	if err := os.WriteFile(target, []byte(`{"CRONITOR_HOSTNAME":"via-symlink"}`), 0600); err != nil {
+	if err := os.WriteFile(target, []byte(`{"MONITORIO_HOSTNAME":"via-symlink"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "cronitor.json")
+	link := filepath.Join(dir, "config.json")
 	if err := os.Symlink(target, link); err != nil {
 		if runtime.GOOS == "windows" {
 			t.Skipf("symlink not permitted: %v", err)
@@ -122,7 +122,7 @@ func TestPersistConfigFile_RejectsSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := persistConfigFile(link, []byte(`{"CRONITOR_HOSTNAME":"replaced"}`))
+	err := persistConfigFile(link, []byte(`{"MONITORIO_HOSTNAME":"replaced"}`))
 	if err == nil {
 		t.Fatal("expected symlink persist to fail")
 	}
@@ -142,7 +142,7 @@ func TestPersistConfigFile_RejectsSymlink(t *testing.T) {
 func TestFormatSignupPersistError_OmitsKeysAndSuggestsRecovery(t *testing.T) {
 	err := formatSignupPersistError(errors.New("write failed"))
 	msg := err.Error()
-	for _, leak := range []string{testAPIKey, testPingKey, "--api-key " + testAPIKey, "sudo cronitor configure --api-key"} {
+	for _, leak := range []string{testAPIKey, testPingKey, "--api-key " + testAPIKey, "sudo monicli configure --api-key"} {
 		if strings.Contains(msg, leak) {
 			t.Errorf("signup persist error contained %q: %s", leak, msg)
 		}
@@ -200,14 +200,14 @@ func TestSaveSignupCredentials_ErrorOmitsReturnedKeys(t *testing.T) {
 	}
 }
 
-func TestPrintCronitorEnvSources_RedactsValuesAndUnrelatedNames(t *testing.T) {
-	t.Setenv("CRONITOR_API_KEY", testAPIKey)
+func TestPrintMonicliEnvSources_RedactsValuesAndUnrelatedNames(t *testing.T) {
+	t.Setenv("MONITORIO_API_KEY", testAPIKey)
 	t.Setenv("AWS_SECRET_ACCESS_KEY", testAWSSecret)
 
 	stdout, stderr := captureOutput(t, printMonicliEnvSources)
 	combined := stdout + stderr
 	if strings.Contains(combined, testAPIKey) {
-		t.Error("verbose env output leaked CRONITOR_API_KEY value")
+		t.Error("verbose env output leaked MONITORIO_API_KEY value")
 	}
 	if strings.Contains(combined, testAWSSecret) {
 		t.Error("verbose env output leaked AWS secret value")
@@ -215,14 +215,14 @@ func TestPrintCronitorEnvSources_RedactsValuesAndUnrelatedNames(t *testing.T) {
 	if strings.Contains(combined, "AWS_SECRET_ACCESS_KEY") {
 		t.Error("verbose env output listed unrelated AWS_SECRET_ACCESS_KEY")
 	}
-	if !strings.Contains(stdout, "CRONITOR_API_KEY: Set") {
+	if !strings.Contains(stdout, "MONITORIO_API_KEY: Set") {
 		t.Errorf("expected allowlisted name with Set, got:\n%s", stdout)
 	}
 }
 
 func TestSaveSignupCredentials_PreservesKeysOutsideConfigFileStruct(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	existing := `{"CRONITOR_HOSTNAME":"keep-host","CRONITOR_MCP_INSTANCE":"team-a","custom_setting":{"nested":true}}`
+	path := filepath.Join(t.TempDir(), "config.json")
+	existing := `{"MONITORIO_HOSTNAME":"keep-host","MONITORIO_MCP_INSTANCE":"team-a","custom_setting":{"nested":true}}`
 	if err := os.WriteFile(path, []byte(existing), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -250,10 +250,10 @@ func TestSaveSignupCredentials_PreservesKeysOutsideConfigFileStruct(t *testing.T
 	if got["MONITORIO_API_KEY"] != "signup-api-key-not-real" || got["MONITORIO_PING_API_KEY"] != "signup-ping-key-not-real" {
 		t.Errorf("keys not written: %s", data)
 	}
-	if got["CRONITOR_HOSTNAME"] != "keep-host" {
+	if got["MONITORIO_HOSTNAME"] != "keep-host" {
 		t.Errorf("hostname dropped: %s", data)
 	}
-	if got["CRONITOR_MCP_INSTANCE"] != "team-a" {
+	if got["MONITORIO_MCP_INSTANCE"] != "team-a" {
 		t.Errorf("setting outside ConfigFile struct dropped: %s", data)
 	}
 	if _, ok := got["custom_setting"]; !ok {
@@ -262,8 +262,8 @@ func TestSaveSignupCredentials_PreservesKeysOutsideConfigFileStruct(t *testing.T
 }
 
 func TestPersistConfigFile_WriteFailureLeavesOriginal(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	original := []byte(`{"CRONITOR_HOSTNAME":"original-valid"}`)
+	path := filepath.Join(t.TempDir(), "config.json")
+	original := []byte(`{"MONITORIO_HOSTNAME":"original-valid"}`)
 	if err := persistConfigFile(path, original); err != nil {
 		t.Fatalf("initial persist: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestPersistConfigFile_WriteFailureLeavesOriginal(t *testing.T) {
 	}
 	t.Cleanup(func() { persistWriteFn = oldWrite })
 
-	err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"should-not-be-written-at-all"}`))
+	err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"should-not-be-written-at-all"}`))
 	if err == nil {
 		t.Fatal("expected persist to fail")
 	}
@@ -293,7 +293,7 @@ func TestPersistConfigFile_WriteFailureLeavesOriginal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if strings.Contains(e.Name(), ".cronitor-config-") {
+		if strings.Contains(e.Name(), ".monicli-config-") {
 			t.Errorf("temp file left behind: %s", e.Name())
 		}
 	}

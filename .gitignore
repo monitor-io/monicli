@@ -69,11 +69,8 @@ target/
 monicli
 monicli.exe
 monicli-linux
-cronitor
 *.key
 ctab
-cronitor-cli
-cronitor.exe
 
 local.md
 .env
@@ -84,7 +81,6 @@ TODO.md
 node_modules/
 web/static/*
 !web/static/README.md
-cronitor-linux
 
 Claude.md
 

@@ -5,9 +5,9 @@
       Print each fixture job line with an every-minute schedule.
 
   real-cron-fixture.py check <synced crontab> <requests.log> fixtures/shim/crontab.outputs
-      For each CRONITOR=/MONITORIO= line whose command is in crontab.outputs,
+      For each MONITORIO=/CRONITOR= line whose command is in crontab.outputs,
       check that real cron sent one run ping and one final ping, with the
-      job's exit code and output (empty with CRONITOR_NO_STDOUT=1).
+      job's exit code and output (empty with MONITORIO_NO_STDOUT=1).
       crontab.outputs is written by TestShimFixtureRuns from the original lines.
 """
 import json
@@ -15,7 +15,10 @@ import re
 import sys
 from urllib.parse import parse_qs, urlparse
 
-SETTINGS = {"CRONITOR_NO_STDOUT", "CRONITOR_ENV", "CRONITOR_API_KEY", "CRONITOR_PING_API_KEY", "CRONITOR_HOSTNAME"}
+SETTINGS = {
+    "MONITORIO_NO_STDOUT", "MONITORIO_ENV", "MONITORIO_API_KEY", "MONITORIO_PING_API_KEY", "MONITORIO_HOSTNAME",
+    "CRONITOR_NO_STDOUT", "CRONITOR_ENV", "CRONITOR_API_KEY", "CRONITOR_PING_API_KEY", "CRONITOR_HOSTNAME",
+}
 SIMPLE = re.compile(r"^[A-Za-z0-9._:@/+-]+$")
 WS = " \t\n\v\f\r"
 
@@ -106,7 +109,7 @@ def check(crontab, requests_log, outputs_path):
             continue
         checked += 1
         want = outputs[job]
-        no_stdout = "CRONITOR_NO_STDOUT=1" in settings
+        no_stdout = "MONITORIO_NO_STDOUT=1" in settings or "CRONITOR_NO_STDOUT=1" in settings
         pings = pings_for(requests, key)
         runs = [p for p in pings if p[0] == "run"]
         finals = [p for p in pings if p[0] in ("complete", "fail")]
@@ -118,7 +121,7 @@ def check(crontab, requests_log, outputs_path):
             if status != str(want["exit"]):
                 problem = "exit %s, want %d" % (status, want["exit"])
             elif no_stdout and msg != "":
-                problem = "output sent despite CRONITOR_NO_STDOUT=1: %r" % msg
+                problem = "output sent despite NO_STDOUT=1: %r" % msg
             elif not no_stdout:
                 expected = want["output"].strip() if want["exit"] == 0 else \
                     (want["output"] + " [exit status %d]" % want["exit"]).strip()

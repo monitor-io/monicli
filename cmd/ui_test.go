@@ -86,8 +86,8 @@ func TestMergePagedJSON_MismatchedKey(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestFetchAllPages_StopsOnEmptyItems(t *testing.T) {
-	viper.Set("CRONITOR_API_KEY", "test-key")
-	defer viper.Set("CRONITOR_API_KEY", "")
+	viper.Set("MONITORIO_API_KEY", "test-key")
+	defer viper.Set("MONITORIO_API_KEY", "")
 
 	var requestCount atomic.Int32
 
@@ -133,8 +133,8 @@ func TestFetchAllPages_StopsOnEmptyItems(t *testing.T) {
 }
 
 func TestFetchAllPages_PageQueryParamsIncrement(t *testing.T) {
-	viper.Set("CRONITOR_API_KEY", "test-key")
-	defer viper.Set("CRONITOR_API_KEY", "")
+	viper.Set("MONITORIO_API_KEY", "test-key")
+	defer viper.Set("MONITORIO_API_KEY", "")
 
 	var receivedPages []string
 
@@ -181,8 +181,8 @@ func TestFetchAllPages_PageQueryParamsIncrement(t *testing.T) {
 }
 
 func TestFetchAllPages_SafetyLimitAt200(t *testing.T) {
-	viper.Set("CRONITOR_API_KEY", "test-key")
-	defer viper.Set("CRONITOR_API_KEY", "")
+	viper.Set("MONITORIO_API_KEY", "test-key")
+	defer viper.Set("MONITORIO_API_KEY", "")
 
 	var requestCount atomic.Int32
 

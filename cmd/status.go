@@ -46,13 +46,13 @@ Examples:
 	},
 
 	Run: func(cmd *cobra.Command, args []string) {
-		url := getCronitorApi().Url()
+		url := getMonitorioAPI().Url()
 		if len(args) > 0 {
 			url = url + "/" + args[0]
 		}
 
 		// @todo refactor this to use GetMonitors
-		response, err := getCronitorApi().GetRawResponse(url)
+		response, err := getMonitorioAPI().GetRawResponse(url)
 		if err != nil {
 			fatal(fmt.Sprintf("Request to %s failed: %s", url, err), 1)
 		}

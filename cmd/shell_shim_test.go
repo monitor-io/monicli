@@ -15,7 +15,7 @@ import (
 	"github.com/monitor-io/monicli/lib"
 )
 
-// actsAsExec reports a `cronitor [flags] exec ...` call, not a go test run.
+// actsAsExec reports a `monicli [flags] exec ...` call, not a go test run.
 func actsAsExec(args []string) bool {
 	for _, a := range args {
 		if strings.HasPrefix(a, "-test.") {
@@ -31,10 +31,10 @@ func actsAsExec(args []string) bool {
 }
 
 func TestMain(m *testing.M) {
-	// The test binary also acts as the cronitor binary for `cronitor exec`,
+	// The test binary also acts as the monicli binary for `monicli exec`,
 	// which the shell wrapper calls and the fixture's exec lines use.
 	if len(os.Args) > 1 && actsAsExec(os.Args[1:]) {
-		if host := os.Getenv("CRONITOR_SHIM_PING_HOST"); host != "" {
+		if host := os.Getenv("MONICLI_SHIM_PING_HOST"); host != "" {
 			lib.PingHostOverride = host
 		} else {
 			lib.PingHostOverride = "http://127.0.0.1:1"
@@ -125,7 +125,7 @@ func shellQuote(s string) string {
 
 func installRealShim(t *testing.T, bin string) string {
 	t.Helper()
-	wrapper, err := lib.InstallShimWrapper(filepath.Join(t.TempDir(), "cronitor", "shell"), bin)
+	wrapper, err := lib.InstallShimWrapper(filepath.Join(t.TempDir(), "monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,11 @@ func installRealShim(t *testing.T, bin string) string {
 
 func shimEnv(extra ...string) []string {
 	env := append(os.Environ(),
-		"CRONITOR_SHELL=/bin/sh",
+		"MONITORIO_SHELL=/bin/sh",
+		"MONITORIO_API_KEY=",
+		"MONITORIO_PING_API_KEY=",
+		"MONITORIO_CONFIG=",
+		"CRONITOR_SHELL=",
 		"CRONITOR_API_KEY=",
 		"CRONITOR_PING_API_KEY=",
 		"CRONITOR_CONFIG=",
@@ -150,7 +154,7 @@ func shimCommand(name string, args ...string) *exec.Cmd {
 
 func TestMarkedLineGetsCronStdin(t *testing.T) {
 	// Cron splits at % and feeds the rest as stdin. The wrapper must not
-	// point the backgrounded cronitor at /dev/null (dash does that before
+	// point the backgrounded monicli at /dev/null (dash does that before
 	// a plain <&0 redirection).
 	wrapper := installRealShim(t, os.Args[0])
 	field := "MONITORIO=k1 cat%line-one%line-two"

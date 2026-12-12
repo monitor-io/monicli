@@ -679,8 +679,8 @@ func shortDescription(version string) string {
 	return fmt.Sprintf("Monicli version %s", version)
 }
 
-func getCronitorApi() *lib.CronitorApi {
-	return &lib.CronitorApi{
+func getMonitorioAPI() *lib.MonitorioAPI {
+	return &lib.MonitorioAPI{
 		IsDev:          dev,
 		IsAutoDiscover: isAutoDiscover,
 		ApiKey:         viper.GetString(varApiKey),

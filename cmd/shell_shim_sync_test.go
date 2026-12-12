@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-// runSync drives `cronitor sync` itself. Tests must not assign line.Code and
+// runSync drives `monicli sync` itself. Tests must not assign line.Code and
 // call Write; that skips the flag handling and the API round trip.
 func runSync(t *testing.T, serverURL, path string, extra ...string) string {
 	t.Helper()
@@ -65,8 +65,8 @@ func runSyncArgs(t *testing.T, serverURL, path string, extra ...string) string {
 		}
 	}
 
-	cfg := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(cfg, []byte(`{"CRONITOR_API_KEY":"test-api-key-1234567890"}`), 0600); err != nil {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(cfg, []byte(`{"MONITORIO_API_KEY":"test-api-key-1234567890"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,7 +142,7 @@ func withSyncFixture(t *testing.T) (serverURL, shimPath string) {
 	t.Helper()
 	server := monitorServer(t)
 	t.Cleanup(server.Close)
-	shimPath = filepath.Join(t.TempDir(), "cronitor", "shell")
+	shimPath = filepath.Join(t.TempDir(), "monicli", "shell")
 	oldOverride := lib.ShimShellPathOverride
 	oldBase := lib.BaseURLOverride
 	oldAuto, oldSilent := isAutoDiscover, isSilent
@@ -299,7 +299,7 @@ func TestSyncKeepsExistingExecLineByteForByte(t *testing.T) {
 	if !strings.Contains(first, execLine+"\n") {
 		t.Fatalf("exec line was rewritten:\n%s", first)
 	}
-	if strings.Contains(first, "cronitor exec m") || strings.Count(first, "exec ") != 1 {
+	if strings.Contains(first, "monicli exec m") || strings.Contains(first, "cronitor exec m") || strings.Count(first, "exec ") != 1 {
 		t.Fatalf("exec line was not left alone:\n%s", first)
 	}
 	if !strings.Contains(first, "SHELL="+shimPath) {
@@ -339,7 +339,7 @@ func TestSyncExecStyleRevertsShimAndRestoresShell(t *testing.T) {
 	if hasShimMarker(reverted) {
 		t.Fatalf("--format=exec left a marker line:\n%s", reverted)
 	}
-	if strings.Contains(reverted, "CRONITOR_SHELL=") {
+	if strings.Contains(reverted, "MONITORIO_SHELL=") || strings.Contains(reverted, "CRONITOR_SHELL=") {
 		t.Fatalf("real-shell line kept after revert:\n%s", reverted)
 	}
 	if !strings.Contains(reverted, "SHELL=/bin/bash\n") {
@@ -366,7 +366,7 @@ func TestSyncExecStyleOnNewLines(t *testing.T) {
 	path := writeCron(t, "SHELL=/bin/bash\n0 * * * * date +\\%Y\n")
 	runSync(t, serverURL, path, "--format=exec", "--no-stdout")
 	got := readCron(t, path)
-	if hasShimMarker(got) || strings.Contains(got, "cronitor/shell") {
+	if hasShimMarker(got) || strings.Contains(got, "monicli/shell") || strings.Contains(got, "cronitor/shell") {
 		t.Fatalf("--format=exec wrote a shim:\n%s", got)
 	}
 	if !strings.Contains(got, "SHELL=/bin/bash\n") {
@@ -413,7 +413,7 @@ func TestSyncSystemCrontabUserField(t *testing.T) {
 		}
 	}
 	// The username stays a single field in front of the marker.
-	if strings.Contains(first, "root root") || strings.Contains(first, "CRONITOR=root") {
+	if strings.Contains(first, "root root") || strings.Contains(first, "MONITORIO=root") || strings.Contains(first, "CRONITOR=root") {
 		t.Fatalf("user field was wrapped or duplicated:\n%s", first)
 	}
 	runSync(t, serverURL, path)
@@ -458,7 +458,7 @@ func TestSyncMultipleShellsStayExec(t *testing.T) {
 	if !strings.Contains(stderr, "more than one SHELL=") {
 		t.Fatalf("expected a multiple-shell notice:\n%s", stderr)
 	}
-	if hasShimMarker(got) || strings.Contains(got, shimPath) || strings.Contains(got, "CRONITOR_SHELL=") {
+	if hasShimMarker(got) || strings.Contains(got, shimPath) || strings.Contains(got, "MONITORIO_SHELL=") || strings.Contains(got, "CRONITOR_SHELL=") {
 		t.Fatalf("multiple SHELL= installed a shim:\n%s", got)
 	}
 	if !hasLine(got, "SHELL=/bin/bash") || !hasLine(got, "SHELL=/bin/zsh") {
@@ -477,7 +477,7 @@ func TestSyncDryRunDoesNotInstallWrapper(t *testing.T) {
 	if _, err := os.Stat(shimPath); !os.IsNotExist(err) {
 		t.Fatalf("dry-run created %s", shimPath)
 	}
-	if _, err := os.Stat("/etc/cronitor"); err == nil {
+	if _, err := os.Stat("/etc/monicli"); err == nil {
 		// Present only if something else created it. The override path must stay absent.
 	}
 	body := readCron(t, path)
@@ -536,7 +536,7 @@ func TestSyncNoStdoutRewritesShimLines(t *testing.T) {
 	if got != want {
 		t.Fatalf("shim line was not rewritten\nwant:\n%s\ngot:\n%s", want, got)
 	}
-	if hasShimMarker(got) || strings.Contains(got, "CRONITOR_SHELL=") || strings.Contains(got, shimPath) {
+	if hasShimMarker(got) || strings.Contains(got, "MONITORIO_SHELL=") || strings.Contains(got, "CRONITOR_SHELL=") || strings.Contains(got, shimPath) {
 		t.Fatalf("shim left behind:\n%s", got)
 	}
 	if again := runSync(t, serverURL, path, "--no-stdout"); again != "" {
@@ -607,26 +607,26 @@ func TestSyncNewLinesKeepVerbatimCommand(t *testing.T) {
 }
 
 func TestInvokedExecutableKeepsSymlink(t *testing.T) {
-	got := invokedExecutable("cronitor", func(string) (string, error) {
-		return "/opt/homebrew/bin/cronitor", nil
+	got := invokedExecutable("monicli", func(string) (string, error) {
+		return "/opt/homebrew/bin/monicli", nil
 	}, os.Getwd)
-	if got != "/opt/homebrew/bin/cronitor" {
+	if got != "/opt/homebrew/bin/monicli" {
 		t.Fatalf("PATH lookup = %q", got)
 	}
-	got = invokedExecutable("/opt/homebrew/bin/cronitor", func(string) (string, error) {
+	got = invokedExecutable("/opt/homebrew/bin/monicli", func(string) (string, error) {
 		t.Fatal("absolute path must not be resolved")
 		return "", nil
 	}, os.Getwd)
-	if got != "/opt/homebrew/bin/cronitor" {
+	if got != "/opt/homebrew/bin/monicli" {
 		t.Fatalf("absolute = %q", got)
 	}
 
 	dir := t.TempDir()
-	target := filepath.Join(dir, "real-cronitor")
+	target := filepath.Join(dir, "real-monicli")
 	if err := os.WriteFile(target, []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "cronitor")
+	link := filepath.Join(dir, "monicli")
 	if err := os.Symlink(target, link); err != nil {
 		t.Skip(err)
 	}
@@ -640,7 +640,7 @@ func TestInvokedExecutableKeepsSymlink(t *testing.T) {
 	if got != link {
 		t.Fatalf("symlink resolved to %q, want %q", got, link)
 	}
-	got = invokedExecutable("cronitor", func(string) (string, error) {
+	got = invokedExecutable("monicli", func(string) (string, error) {
 		return link, nil
 	}, os.Getwd)
 	if got != link {

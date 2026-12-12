@@ -33,7 +33,7 @@ func APIBaseURL(isDev bool) string {
 	return "https://monitor.io/api"
 }
 
-// APIClient provides a generic interface for Cronitor API operations
+// APIClient provides a generic interface for Monitor.io API operations
 type APIClient struct {
 	BaseURL   string
 	ApiKey    string

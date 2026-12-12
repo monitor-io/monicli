@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Sign cronitor.exe inside a staged Windows release zip, in place, and
+# Sign monicli.exe inside a staged Windows release zip, in place, and
 # rewrite the .sha256 and .md5 files next to the zip.
 #
 # Usage: sign-windows-zip.sh <path/to/windows_amd64.zip>

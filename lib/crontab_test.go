@@ -167,7 +167,7 @@ func TestLineWriteWithEnvFlag(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			withCronitorEnv(t, tc.envValue)
+			withMonitorioEnv(t, tc.envValue)
 
 			// Write the line
 			output := tc.line.Write()
@@ -189,21 +189,21 @@ func TestLineWriteWithEnvFlag(t *testing.T) {
 				}
 			}
 
-			// Verify the cronitor exec structure is correct
-			if strings.Contains(output, "cronitor") {
-				// Check the order: cronitor [--env <value>] exec [--no-stdout] <code> <command>
+			// Verify the monicli exec structure is correct
+			if strings.Contains(output, "monicli") {
+				// Check the order: monicli [--env <value>] exec [--no-stdout] <code> <command>
 				parts := strings.Fields(output)
-				cronitorIndex := -1
+				monicliIndex := -1
 				for i, part := range parts {
-					if part == "cronitor" {
-						cronitorIndex = i
+					if part == "monicli" {
+						monicliIndex = i
 						break
 					}
 				}
 
-				if cronitorIndex >= 0 {
+				if monicliIndex >= 0 {
 					execIndex := -1
-					for i := cronitorIndex + 1; i < len(parts); i++ {
+					for i := monicliIndex + 1; i < len(parts); i++ {
 						if parts[i] == "exec" {
 							execIndex = i
 							break
@@ -211,20 +211,20 @@ func TestLineWriteWithEnvFlag(t *testing.T) {
 					}
 
 					if execIndex < 0 {
-						t.Errorf("'exec' not found after 'cronitor' in output: %s", output)
+						t.Errorf("'exec' not found after 'monicli' in output: %s", output)
 					}
 
 					// If env flag is present, it should come before 'exec'
 					if tc.shouldHaveEnv {
 						envFlagIndex := -1
-						for i := cronitorIndex + 1; i < execIndex; i++ {
+						for i := monicliIndex + 1; i < execIndex; i++ {
 							if parts[i] == "--env" {
 								envFlagIndex = i
 								break
 							}
 						}
 						if envFlagIndex < 0 {
-							t.Errorf("--env flag should appear between 'cronitor' and 'exec'. Output: %s", output)
+							t.Errorf("--env flag should appear between 'monicli' and 'exec'. Output: %s", output)
 						}
 					}
 				}
@@ -234,7 +234,7 @@ func TestLineWriteWithEnvFlag(t *testing.T) {
 }
 
 func TestLineWriteWithNoStdoutAndEnv(t *testing.T) {
-	withCronitorEnv(t, "testing")
+	withMonitorioEnv(t, "testing")
 
 	line := Line{
 		IsJob:          true,

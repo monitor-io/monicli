@@ -6,7 +6,7 @@ setup() {
 }
 
 @test "Auth help lists login status logout" {
-  run ../cronitor auth --help
+  run ../monicli auth --help
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "login"
   echo "$output" | grep -q "status"
@@ -14,14 +14,14 @@ setup() {
 }
 
 @test "Signup help is an alias for auth login" {
-  run ../cronitor signup --help
+  run ../monicli signup --help
   [ "$status" -eq 0 ]
   echo "$output" | grep -qi "alias"
   echo "$output" | grep -q "auth login"
 }
 
 @test "Auth status without a key exits non-zero" {
-  run env -u CRONITOR_API_KEY ../cronitor --config /tmp/cronitor-auth-missing.json auth status
+  run env -u MONITORIO_API_KEY -u CRONITOR_API_KEY ../monicli --config /tmp/monicli-auth-missing.json auth status
   [ "$status" -ne 0 ]
   echo "$output" | grep -q "Not logged in"
 }

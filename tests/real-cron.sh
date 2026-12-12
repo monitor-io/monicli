@@ -5,13 +5,13 @@
 #
 #   sudo tests/real-cron.sh
 #
-# It builds cronitor with the API pointed at a local mock, syncs a crontab
+# It builds monicli with the API pointed at a local mock, syncs a crontab
 # with --format=short, installs it, and checks three cron ticks. The crontab
 # also holds every job shape from fixtures/shim/crontab.input; their pings
 # are checked against fixtures/shim/crontab.outputs.
 #   1. healthy binary: every job runs once and sends run + final pings
 #   2. binary missing: marked jobs still run, no pings
-#   3. binary truncated: marked jobs do not run (same as cronitor exec);
+#   3. binary truncated: marked jobs do not run (same as monicli exec);
 #      a line without a marker still runs
 set -euo pipefail
 
@@ -19,15 +19,16 @@ set -euo pipefail
 command -v cron >/dev/null || { echo "cron is not installed" >&2; exit 1; }
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d /tmp/cronitor-real-cron.XXXXXX)
+work=$(mktemp -d /tmp/monicli-real-cron.XXXXXX)
 out=$work/out
 port=${PORT:-8765}
 mkdir -p "$out" "$work/bin"
 echo "work dir: $work"
 
-# 1. Build. Only the API host is changed; pings use CRONITOR_PING_API_HOST.
-(cd "$repo" && go build -o "$work/bin/cronitor" \
-	-ldflags "-X github.com/cronitorio/cronitor-cli/lib.BaseURLOverride=http://127.0.0.1:$port/api" .)
+# 1. Build. Only the API host is changed; pings use MONITORIO_PING_API_HOST.
+(cd "$repo" && go build -o "$work/bin/monicli" \
+	-ldflags "-X github.com/monitor-io/monicli/lib.BaseURLOverride=http://127.0.0.1:$port/api" .)
+ln -s "$work/bin/monicli" "$work/bin/cronitor"
 
 # 2. Mock API and ping receiver. Every request is logged to requests.log.
 cat > "$work/mock.py" <<'PY'
@@ -61,7 +62,7 @@ HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
 python3 "$work/mock.py" "$port" "$work/requests.log" &
 mock=$!
-trap 'kill $mock 2>/dev/null; crontab -r 2>/dev/null || true; rm -f /etc/cronitor/shell' EXIT
+trap 'kill $mock 2>/dev/null; crontab -r 2>/dev/null || true; rm -f /etc/monicli/shell' EXIT
 sleep 1
 
 # 3. Fixture crontab, then sync it with the real binary. Every job shape in
@@ -70,32 +71,32 @@ mkdir -p "$work/fixture/my app"
 printf '#!/bin/sh\nprintf "[%%s]" "$@"; echo\n' > "$work/fixture/my app/run.sh"
 chmod 755 "$work/fixture/my app/run.sh"
 cat > "$work/crontab" <<EOF
-CRONITOR_PING_API_HOST=http://127.0.0.1:$port
+MONITORIO_PING_API_HOST=http://127.0.0.1:$port
 PATH=$work/bin:/usr/bin:/bin
 FIXTURE=$work/fixture
 * * * * * echo plain >> $out/plain.log
 * * * * * cat >> $out/stdin.log%line-one%line-two
 * * * * * echo "a  b" | tr a A >> $out/pipe.log
 * * * * * echo failing >> $out/fail.log; exit 3
-* * * * * cronitor exec conv01 'cd $out && echo converted >> conv.log'
-* * * * * cronitor exec --no-stdout nostd01 echo no-stdout-job
-* * * * * cronitor --env staging exec env01 echo env-job
-* * * * * cronitor --config $work/other.json exec keep01 echo kept-exec
+* * * * * monicli exec conv01 'cd $out && echo converted >> conv.log'
+* * * * * monicli exec --no-stdout nostd01 echo no-stdout-job
+* * * * * monicli --env staging exec env01 echo env-job
+* * * * * monicli --config $work/other.json exec keep01 echo kept-exec
 EOF
 python3 -I "$repo/tests/real-cron-fixture.py" lines "$repo/fixtures/shim/crontab.input" >> "$work/crontab"
-echo '{"CRONITOR_API_KEY":"real-cron-test-key-0000"}' > "$work/cronitor.json"
+echo '{"MONITORIO_API_KEY":"real-cron-test-key-0000"}' > "$work/config.json"
 echo '{}' > "$work/other.json"
-"$work/bin/cronitor" --config "$work/cronitor.json" sync --auto --silent --format=short "$work/crontab"
+"$work/bin/monicli" --config "$work/config.json" sync --auto --silent --format=short "$work/crontab"
 # A line added after sync has no marker. It must survive a broken binary.
 echo "* * * * * echo raw >> $out/raw.log" >> "$work/crontab"
 echo "--- synced crontab"
 cat "$work/crontab"
-grep -q '^SHELL=/etc/cronitor/shell$' "$work/crontab"
-if grep -q '^CRONITOR_SHELL=' "$work/crontab"; then echo 'sync wrote CRONITOR_SHELL for a crontab with no SHELL line' >&2; exit 1; fi
-grep -q 'CRONITOR=conv01 cd ' "$work/crontab"
-grep -q 'CRONITOR=nostd01 CRONITOR_NO_STDOUT=1 echo no-stdout-job' "$work/crontab"
-grep -q 'CRONITOR=env01 CRONITOR_ENV=staging echo env-job' "$work/crontab"
-grep -q 'cronitor --config .* exec keep01' "$work/crontab"
+grep -q '^SHELL=/etc/monicli/shell$' "$work/crontab"
+if grep -q '^MONITORIO_SHELL=' "$work/crontab"; then echo 'sync wrote MONITORIO_SHELL for a crontab with no SHELL line' >&2; exit 1; fi
+grep -q 'MONITORIO=conv01 cd ' "$work/crontab"
+grep -q 'MONITORIO=nostd01 MONITORIO_NO_STDOUT=1 echo no-stdout-job' "$work/crontab"
+grep -q 'MONITORIO=env01 MONITORIO_ENV=staging echo env-job' "$work/crontab"
+grep -q 'monicli --config .* exec keep01' "$work/crontab"
 
 crontab "$work/crontab"
 pgrep -x cron >/dev/null || cron
@@ -120,12 +121,12 @@ check "pipe kept spaces" "$(cat $out/pipe.log 2>/dev/null)" "A  b"
 check "converted exec ran" "$(count $out/conv.log)" 1
 check "raw line ran" "$(count $out/raw.log)" 1
 # This script's own jobs. The fixture jobs are checked below.
-for path in $(grep -E "$out|nostd01|env01" "$work/crontab" | grep -o 'CRONITOR=[A-Za-z0-9]*' | cut -d= -f2); do
+for path in $(grep -E "$out|nostd01|env01" "$work/crontab" | grep -o 'MONITORIO=[A-Za-z0-9]*' | cut -d= -f2); do
 	check "run ping $path" "$(count $work/requests.log "/$path/run?")" 1
 	final=$(( $(count $work/requests.log "/$path/complete?") + $(count $work/requests.log "/$path/fail?") ))
 	check "final ping $path" "$final" 1
 done
-failing=$(grep 'echo failing' "$work/crontab" | grep -o 'CRONITOR=[A-Za-z0-9]*' | cut -d= -f2)
+failing=$(grep 'echo failing' "$work/crontab" | grep -o 'MONITORIO=[A-Za-z0-9]*' | cut -d= -f2)
 check "fail ping carries exit 3" "$(grep "/$failing/fail?" $work/requests.log | grep -c 'status_code=3' || true)" 1
 check "exec line pinged" "$(count $work/requests.log '/keep01/run?')" 1
 check "env setting reached pings" "$(count $work/requests.log '/env01/run?' )-$(grep '/env01/' $work/requests.log | grep -c 'env=staging' || true)" "1-2"
@@ -134,7 +135,7 @@ echo "--- tick 1: every fixture job shape (output and exit code from the origina
 python3 -I "$repo/tests/real-cron-fixture.py" check "$work/crontab" "$work/requests.log" "$repo/fixtures/shim/crontab.outputs" || failed=1
 
 # Tick 2: binary missing. Marked jobs run without monitoring.
-mv "$work/bin/cronitor" "$work/bin/cronitor.real"
+mv "$work/bin/monicli" "$work/bin/monicli.real"
 : > "$work/requests.log"
 wait_tick
 echo "--- tick 2: binary missing"
@@ -142,9 +143,9 @@ check "plain ran" "$(count $out/plain.log)" 2
 check "raw line ran" "$(count $out/raw.log)" 2
 check "no pings" "$(count $work/requests.log)" 0
 
-# Tick 3: binary truncated. Marked jobs fail like cronitor exec lines.
-head -c 65536 "$work/bin/cronitor.real" > "$work/bin/cronitor"
-chmod 755 "$work/bin/cronitor"
+# Tick 3: binary truncated. Marked jobs fail like monicli exec lines.
+head -c 65536 "$work/bin/monicli.real" > "$work/bin/monicli"
+chmod 755 "$work/bin/monicli"
 wait_tick
 echo "--- tick 3: binary truncated"
 check "plain did not run" "$(count $out/plain.log)" 2

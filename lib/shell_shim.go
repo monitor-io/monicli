@@ -113,7 +113,7 @@ func shimJob(line Line) string {
 			_, raw = SplitShimSettings(raw)
 		}
 		if line.Integration == IntegrationExec {
-			// cronitor exec runs a single argument as shell code. Cron turns \% into %
+			// monicli exec runs a single argument as shell code. Cron turns \% into %
 			// before the outer shell removes the quotes, so do the same, then escape
 			// % again for the crontab.
 			body, stdin := splitCronStdin(raw)

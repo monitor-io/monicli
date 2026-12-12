@@ -18,7 +18,7 @@ func TestShimCommandBytesSurviveWrite(t *testing.T) {
 	line := `15 * * * * MONITORIO=k1 echo "hello  world" && date +%Y`
 	ct := parseContent(t, line)
 	ct.WriteMode = WriteModeShim
-	ct.ShimShellPath = "/etc/cronitor/shell"
+	ct.ShimShellPath = "/etc/monicli/shell"
 	got := ct.Write()
 	if !strings.Contains(got, line+"\n") && !strings.Contains(got, line) {
 		t.Fatalf("shim line was rebuilt:\n%s", got)
@@ -42,7 +42,7 @@ func TestWrapperRoutesAndFallsBack(t *testing.T) {
 		t.Skip("sh not available")
 	}
 	dir := t.TempDir()
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), filepath.Join(dir, "missing-cronitor"))
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), filepath.Join(dir, "missing-monicli"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestWrapperRoutesAndFallsBack(t *testing.T) {
 		t.Helper()
 		os.Remove(out)
 		cmd := exec.Command(wrapper, args...)
-		cmd.Env = append(os.Environ(), "CRONITOR_SHELL="+recorder, "OUT="+out, "SHELL="+wrapper)
+		cmd.Env = append(os.Environ(), "MONITORIO_SHELL="+recorder, "OUT="+out, "SHELL="+wrapper)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("wrapper: %v\n%s", err, output)
 		}
@@ -103,7 +103,7 @@ func TestWrapperRoutesAndFallsBack(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, wrapper, "-c", "MONITORIO=abc exit 9")
-	cmd.Env = append(os.Environ(), "CRONITOR_SHELL="+wrapper)
+	cmd.Env = append(os.Environ(), "MONITORIO_SHELL="+wrapper)
 	err = cmd.Run()
 	exit, ok := err.(*exec.ExitError)
 	if ctx.Err() != nil {
@@ -116,17 +116,17 @@ func TestWrapperRoutesAndFallsBack(t *testing.T) {
 
 func TestBrokenBinaryDoesNotAffectUnmarkedLines(t *testing.T) {
 	dir := t.TempDir()
-	bin := filepath.Join(dir, "cronitor")
+	bin := filepath.Join(dir, "monicli")
 	if err := os.WriteFile(bin, []byte("not an executable"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), bin)
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	count := filepath.Join(dir, "count")
 	plain := exec.Command(wrapper, "-c", "printf y >> "+count)
-	plain.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh")
+	plain.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh")
 	if err := plain.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -138,12 +138,12 @@ func TestBrokenBinaryDoesNotAffectUnmarkedLines(t *testing.T) {
 func TestWrapperExecsHealthyBinaryOnce(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "invoked")
-	bin := filepath.Join(dir, "cronitor")
+	bin := filepath.Join(dir, "monicli")
 	stub := "#!/bin/sh\nprintf x >> \"$LOG\"\nexit 42\n"
 	if err := os.WriteFile(bin, []byte(stub), 0755); err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), bin)
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestWrapperExecsHealthyBinaryOnce(t *testing.T) {
 		t.Fatalf("wrapper does not reference %s:\n%s", bin, body)
 	}
 	cmd := exec.Command(wrapper, "-c", "MONITORIO=k1 printf z >> "+log)
-	cmd.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh", "LOG="+log)
+	cmd.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh", "LOG="+log)
 	err = cmd.Run()
 	exit, ok := err.(*exec.ExitError)
 	if !ok || exit.ExitCode() != 42 {
@@ -168,7 +168,7 @@ func TestWrapperExecsHealthyBinaryOnce(t *testing.T) {
 	// Unmarked argv must not exec the binary.
 	os.Remove(log)
 	plain := exec.Command(wrapper, "-c", "printf y >> "+log)
-	plain.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh", "LOG="+log)
+	plain.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh", "LOG="+log)
 	if err := plain.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -180,17 +180,17 @@ func TestWrapperExecsHealthyBinaryOnce(t *testing.T) {
 func TestWrapperExecsBinaryInPlace(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "seen")
-	bin := filepath.Join(dir, "cronitor")
+	bin := filepath.Join(dir, "monicli")
 	stub := "#!/bin/sh\nprintf '%s\\n' \"$$\" \"$@\" > \"$OUT\"\n"
 	if err := os.WriteFile(bin, []byte(stub), 0755); err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), bin)
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(wrapper, "-c", "MONITORIO=k1 echo hi")
-	cmd.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh", "OUT="+out)
+	cmd.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh", "OUT="+out)
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -203,17 +203,17 @@ func TestWrapperExecsBinaryInPlace(t *testing.T) {
 func TestWrapperRoutesBothMarkers(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "seen")
-	bin := filepath.Join(dir, "cronitor")
+	bin := filepath.Join(dir, "monicli")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s|' \"$@\" >> \"$OUT\"\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), bin)
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range []string{"CRONITOR=k1 echo a", "MONITORIO=k2 echo b", "CRONITOR_X=1 printf c >> " + out} {
 		cmd := exec.Command(wrapper, "-c", line)
-		cmd.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh", "OUT="+out)
+		cmd.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh", "OUT="+out)
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v\n%s", line, err, b)
 		}
@@ -231,7 +231,7 @@ func TestShimMarkers(t *testing.T) {
 		"0 3 * * * echo three",
 	}, "\n"))
 	ct.WriteMode = WriteModeShim
-	ct.ShimShellPath = "/etc/cronitor/shell"
+	ct.ShimShellPath = "/etc/monicli/shell"
 	for _, l := range ct.Lines {
 		switch l.CommandToRun {
 		case "echo one", "echo two":
@@ -262,14 +262,14 @@ func TestShimLineKeepsDashEdit(t *testing.T) {
 		mode WriteMode
 		want string
 	}{
-		{"key kept", "k1", WriteModeShim, "0 1 * * * CRONITOR=k1 echo new"},
+		{"key kept", "k1", WriteModeShim, "0 1 * * * MONITORIO=k1 echo new"},
 		{"monitoring off", "", WriteModeShim, "0 1 * * * echo new"},
 		{"exec style", "k1", WriteModeExec, "0 1 * * * monicli exec k1 echo new"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ct := parseContent(t, "0 1 * * * CRONITOR=k1 echo  old")
+			ct := parseContent(t, "0 1 * * * MONITORIO=k1 echo  old")
 			ct.WriteMode = tc.mode
-			ct.ShimShellPath = "/etc/cronitor/shell"
+			ct.ShimShellPath = "/etc/monicli/shell"
 			for _, l := range ct.Lines {
 				if l.IsJob {
 					l.CommandToRun = "echo new"
@@ -298,13 +298,13 @@ func TestConvertExecLines(t *testing.T) {
 		ct := parseContent(t, content)
 		ct.WriteMode = WriteModeShim
 		ct.ConvertExec = true
-		ct.ShimShellPath = "/etc/cronitor/shell"
+		ct.ShimShellPath = "/etc/monicli/shell"
 		_, notices := ct.ShimNotices()
 		return ct.Write(), notices
 	}
 	got, notices := write(input)
 	for _, want := range []string{
-		"SHELL=/etc/cronitor/shell\n",
+		"SHELL=/etc/monicli/shell\n",
 		"0 1 * * * MONITORIO=k1 echo hi\n",
 		"0 2 * * * MONITORIO=k2 cd /tmp && echo x\n",
 		"0 3 * * * MONITORIO=k3 echo \"a  b\"\n",
@@ -338,7 +338,7 @@ func TestShimSettingsOnMarkerLines(t *testing.T) {
 	parse := func(mode WriteMode) (*Crontab, *Line) {
 		ct := parseContent(t, line)
 		ct.WriteMode = mode
-		ct.ShimShellPath = "/etc/cronitor/shell"
+		ct.ShimShellPath = "/etc/monicli/shell"
 		for _, l := range ct.Lines {
 			if l.IsJob {
 				return ct, l
@@ -377,16 +377,18 @@ func TestShimSettingsOnMarkerLines(t *testing.T) {
 
 func TestIsShimShellPath(t *testing.T) {
 	for path, want := range map[string]bool{
-		"/etc/cronitor/shell":          true,
-		"/root/.cronitor/shell":        true,
-		" /home/u/.cronitor/shell ":    true,
-		"/tmp/x/cronitor/shell":        true,
-		"/usr/local/bin/shell":         false,
-		"shell":                        false,
-		"/etc/cronitor/shell-wrapper":  false,
-		"/etc/cronitor/cronitor-shell": false,
-		"/etc/cronitor/shell/bin/sh":   false,
-		"/bin/sh":                      false,
+		"/etc/monicli/shell":         true,
+		"/root/.monicli/shell":       true,
+		" /home/u/.monicli/shell ":   true,
+		"/tmp/x/monicli/shell":       true,
+		"/etc/cronitor/shell":        true,
+		"/root/.cronitor/shell":      true,
+		"/usr/local/bin/shell":       false,
+		"shell":                      false,
+		"/etc/monicli/shell-wrapper": false,
+		"/etc/monicli/monicli-shell": false,
+		"/etc/monicli/shell/bin/sh":  false,
+		"/bin/sh":                    false,
 	} {
 		if got := IsShimShellPath(path); got != want {
 			t.Errorf("IsShimShellPath(%q) = %v, want %v", path, got, want)
@@ -394,31 +396,33 @@ func TestIsShimShellPath(t *testing.T) {
 	}
 }
 
-// The wrapper turns settings into the matching cronitor exec flags. It must
+// The wrapper turns settings into the matching monicli exec flags. It must
 // split settings off exactly as lib.SplitShimSettings does.
 func TestWrapperMapsSettingsToExecFlags(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "seen")
-	bin := filepath.Join(dir, "cronitor")
+	bin := filepath.Join(dir, "monicli")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s|' \"$@\" > \"$OUT\"\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), bin)
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ line, want string }{
-		{"CRONITOR=k1 CRONITOR_ENV=staging CRONITOR_NO_STDOUT=1 CRONITOR_API_KEY=abc CRONITOR_PING_API_KEY=p1 CRONITOR_HOSTNAME=web-1.local echo hi",
+		{"MONITORIO=k1 MONITORIO_ENV=staging MONITORIO_NO_STDOUT=1 MONITORIO_API_KEY=abc MONITORIO_PING_API_KEY=p1 MONITORIO_HOSTNAME=web-1.local echo hi",
 			"--env=staging|--api-key=abc|--ping-api-key=p1|--hostname=web-1.local|exec|--no-stdout|k1|echo hi|"},
-		{"CRONITOR=k1 CRONITOR_NO_STDOUT=0 echo hi", "exec|k1|echo hi|"},
-		{"CRONITOR=k1 CRONITOR_ENV=exec echo hi", "--env=exec|exec|k1|echo hi|"},
-		{"CRONITOR=k1 CRONITOR_ENV='a b' echo hi", "exec|k1|CRONITOR_ENV='a b' echo hi|"},
-		{"CRONITOR=k1 CRONITOR_FOO=1 echo hi", "exec|k1|CRONITOR_FOO=1 echo hi|"},
-		{"CRONITOR=k1 CRONITOR_ENV=staging", "exec|k1|CRONITOR_ENV=staging|"},
-		{"CRONITOR=k1\tCRONITOR_ENV=s  echo  hi", "--env=s|exec|k1|echo  hi|"},
+		{"CRONITOR=k1 CRONITOR_ENV=staging CRONITOR_NO_STDOUT=1 echo hi",
+			"--env=staging|exec|--no-stdout|k1|echo hi|"},
+		{"MONITORIO=k1 MONITORIO_NO_STDOUT=0 echo hi", "exec|k1|echo hi|"},
+		{"MONITORIO=k1 MONITORIO_ENV=exec echo hi", "--env=exec|exec|k1|echo hi|"},
+		{"MONITORIO=k1 MONITORIO_ENV='a b' echo hi", "exec|k1|MONITORIO_ENV='a b' echo hi|"},
+		{"MONITORIO=k1 MONITORIO_FOO=1 echo hi", "exec|k1|MONITORIO_FOO=1 echo hi|"},
+		{"MONITORIO=k1 MONITORIO_ENV=staging", "exec|k1|MONITORIO_ENV=staging|"},
+		{"MONITORIO=k1\tMONITORIO_ENV=s  echo  hi", "--env=s|exec|k1|echo  hi|"},
 	} {
 		cmd := exec.Command(wrapper, "-c", tc.line)
-		cmd.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh", "OUT="+out)
+		cmd.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh", "OUT="+out)
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v\n%s", tc.line, err, b)
 		}
@@ -434,35 +438,35 @@ func TestWrapperMapsSettingsToExecFlags(t *testing.T) {
 }
 
 // TestWrapperMatchesGoParserFuzz builds random marker lines from tricky words
-// and checks that the shell wrapper hands cronitor exec the same flags, key and
+// and checks that the shell wrapper hands monicli exec the same flags, key and
 // command that lib.SplitShimSettings and the settings table give.
 func TestWrapperMatchesGoParserFuzz(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "seen")
-	bin := filepath.Join(dir, "cronitor")
+	bin := filepath.Join(dir, "monicli")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s\\037' \"$@\" > \"$OUT\"\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".cronitor", "shell"), bin)
+	wrapper, err := InstallShimWrapper(filepath.Join(dir, ".monicli", "shell"), bin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	words := []string{
-		"CRONITOR_ENV=staging", "CRONITOR_ENV=exec", "CRONITOR_ENV=a/b:c@d+e-f.g", "CRONITOR_ENV=",
-		"CRONITOR_ENV='x y'", "CRONITOR_ENV=$X", "CRONITOR_ENV==x", "CRONITOR_ENV=x=y",
-		"CRONITOR_NO_STDOUT=1", "CRONITOR_NO_STDOUT=0", "CRONITOR_API_KEY=abc123",
-		"CRONITOR_PING_API_KEY=p1", "CRONITOR_HOSTNAME=web-1.local", "CRONITOR_FOO=1", "FOO=1",
+		"MONITORIO_ENV=staging", "MONITORIO_ENV=exec", "MONITORIO_ENV=a/b:c@d+e-f.g", "MONITORIO_ENV=",
+		"MONITORIO_ENV='x y'", "MONITORIO_ENV=$X", "MONITORIO_ENV==x", "MONITORIO_ENV=x=y",
+		"MONITORIO_NO_STDOUT=1", "MONITORIO_NO_STDOUT=0", "MONITORIO_API_KEY=abc123",
+		"MONITORIO_PING_API_KEY=p1", "MONITORIO_HOSTNAME=web-1.local", "MONITORIO_FOO=1", "FOO=1",
 		"echo", "hi", "'a b'", `"c  d"`, "--", "-x", "--no-stdout", "exec", "|", "&&", ";", `\%`, "*", "$HOME", "k2",
 	}
 	seps := []string{" ", "  ", "\t", " \t "}
 	flagFor := map[string]string{
-		"CRONITOR_ENV": "--env=", "CRONITOR_API_KEY": "--api-key=",
-		"CRONITOR_PING_API_KEY": "--ping-api-key=", "CRONITOR_HOSTNAME": "--hostname=",
+		"MONITORIO_ENV": "--env=", "MONITORIO_API_KEY": "--api-key=",
+		"MONITORIO_PING_API_KEY": "--ping-api-key=", "MONITORIO_HOSTNAME": "--hostname=",
 	}
 	rng := rand.New(rand.NewSource(66))
 	for i := 0; i < 400; i++ {
 		var b strings.Builder
-		b.WriteString("CRONITOR=k1")
+		b.WriteString("MONITORIO=k1")
 		for n := 1 + rng.Intn(6); n > 0; n-- {
 			b.WriteString(seps[rng.Intn(len(seps))])
 			b.WriteString(words[rng.Intn(len(words))])
@@ -481,7 +485,7 @@ func TestWrapperMatchesGoParserFuzz(t *testing.T) {
 		noStdout := false
 		for _, s := range settings {
 			name, value, _ := strings.Cut(s, "=")
-			if name == "CRONITOR_NO_STDOUT" {
+			if name == "MONITORIO_NO_STDOUT" {
 				noStdout = noStdout || value == "1"
 				continue
 			}
@@ -495,7 +499,7 @@ func TestWrapperMatchesGoParserFuzz(t *testing.T) {
 
 		os.Remove(out)
 		cmd := exec.Command(wrapper, "-c", line)
-		cmd.Env = append(os.Environ(), "CRONITOR_SHELL=/bin/sh", "OUT="+out)
+		cmd.Env = append(os.Environ(), "MONITORIO_SHELL=/bin/sh", "OUT="+out)
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%q: %v\n%s", line, err, b)
 		}
@@ -506,13 +510,13 @@ func TestWrapperMatchesGoParserFuzz(t *testing.T) {
 	}
 }
 
-// Sync writes CRONITOR_SHELL only when the crontab had its own SHELL, and
+// Sync writes MONITORIO_SHELL only when the crontab had its own SHELL, and
 // --format=exec then gives back the crontab as it was.
 func TestShimShellLinesRoundTrip(t *testing.T) {
 	write := func(content string, mode WriteMode) (string, *Crontab) {
 		ct := parseContent(t, content)
 		ct.WriteMode = mode
-		ct.ShimShellPath = "/etc/cronitor/shell"
+		ct.ShimShellPath = "/etc/monicli/shell"
 		for _, l := range ct.Lines {
 			if l.IsJob && l.GetCode() == "" {
 				l.Code = "k1"
@@ -524,10 +528,10 @@ func TestShimShellLinesRoundTrip(t *testing.T) {
 		name, original, shim, exec string
 	}{
 		{"no SHELL line", "0 1 * * * echo hi\n",
-			"SHELL=/etc/cronitor/shell\n0 1 * * * MONITORIO=k1 echo hi\n",
+			"SHELL=/etc/monicli/shell\n0 1 * * * MONITORIO=k1 echo hi\n",
 			"0 1 * * * monicli exec k1 echo hi\n"},
 		{"own SHELL line", "SHELL=/bin/zsh\n0 1 * * * echo hi\n",
-			"MONITORIO_SHELL=/bin/zsh\nSHELL=/etc/cronitor/shell\n0 1 * * * MONITORIO=k1 echo hi\n",
+			"MONITORIO_SHELL=/bin/zsh\nSHELL=/etc/monicli/shell\n0 1 * * * MONITORIO=k1 echo hi\n",
 			"SHELL=/bin/zsh\n0 1 * * * monicli exec k1 echo hi\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

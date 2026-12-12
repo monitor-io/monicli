@@ -28,8 +28,8 @@ const (
 	authTestAuthCode    = "AUTHORIZATION_CODE_SECRET_do_not_print"
 	authTestAccessToken = "WORKOS_ACCESS_TOKEN_SECRET_do_not_print"
 	authTestRefreshTok  = "WORKOS_REFRESH_TOKEN_SECRET_do_not_print"
-	authTestMachineKey  = "cronitor_machine_key_SECRET_do_not_print"
-	authTestClientID    = "client_test_cronitor_cli"
+	authTestMachineKey  = "monitorio_machine_key_SECRET_do_not_print"
+	authTestClientID    = "client_test_monicli"
 	authTestCredName    = "cli-testhost"
 )
 
@@ -156,7 +156,7 @@ func withAuthTest(t *testing.T, fake *authFake) (serverURL string, cleanup func(
 	oldHostname := viper.GetString(varHostname)
 	oldPingKey := viper.GetString(varPingApiKey)
 
-	cfg := filepath.Join(t.TempDir(), "cronitor.json")
+	cfg := filepath.Join(t.TempDir(), "config.json")
 	lib.BaseURLOverride = server.URL + "/api"
 	lib.WorkOSAuthKitURLOverride = server.URL
 	lib.WorkOSClientIDOverride = authTestClientID
@@ -448,7 +448,7 @@ func TestAuthLogin_PromptRequiredToReplace(t *testing.T) {
 	_, cleanup := withAuthTest(t, fake)
 	defer cleanup()
 
-	if err := os.WriteFile(configFilePath(), []byte(`{"CRONITOR_API_KEY":"existing-key-not-from-auth","CRONITOR_HOSTNAME":"keep-me"}`), 0600); err != nil {
+	if err := os.WriteFile(configFilePath(), []byte(`{"MONITORIO_API_KEY":"existing-key-not-from-auth","MONITORIO_HOSTNAME":"keep-me"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	viper.Set(varApiKey, "existing-key-not-from-auth")
@@ -461,10 +461,10 @@ func TestAuthLogin_PromptRequiredToReplace(t *testing.T) {
 	}
 	assertNoSecrets(t, stdout, stderr)
 	cfg := readAuthConfig(t)
-	if cfg["CRONITOR_API_KEY"] != "existing-key-not-from-auth" {
+	if cfg["MONITORIO_API_KEY"] != "existing-key-not-from-auth" {
 		t.Errorf("replaced without consent: %#v", cfg)
 	}
-	if cfg["CRONITOR_HOSTNAME"] != "keep-me" {
+	if cfg["MONITORIO_HOSTNAME"] != "keep-me" {
 		t.Errorf("lost hostname: %#v", cfg)
 	}
 }
@@ -538,7 +538,7 @@ func TestAuthLogin_PreservesExistingSettings(t *testing.T) {
 	_, cleanup := withAuthTest(t, fake)
 	defer cleanup()
 
-	if err := os.WriteFile(configFilePath(), []byte(`{"CRONITOR_HOSTNAME":"keep-host","CRONITOR_ENV":"keep-env"}`), 0600); err != nil {
+	if err := os.WriteFile(configFilePath(), []byte(`{"MONITORIO_HOSTNAME":"keep-host","MONITORIO_ENV":"keep-env"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -546,7 +546,7 @@ func TestAuthLogin_PreservesExistingSettings(t *testing.T) {
 		t.Fatalf("login failed code=%d err=%v", code, err)
 	}
 	cfg := readAuthConfig(t)
-	if cfg["CRONITOR_HOSTNAME"] != "keep-host" || cfg["CRONITOR_ENV"] != "keep-env" {
+	if cfg["MONITORIO_HOSTNAME"] != "keep-host" || cfg["MONITORIO_ENV"] != "keep-env" {
 		t.Errorf("lost settings: %#v", cfg)
 	}
 }
@@ -703,7 +703,7 @@ func TestAuthLogout_RevokesAndClears(t *testing.T) {
 	_, cleanup := withAuthTest(t, fake)
 	defer cleanup()
 
-	if err := os.WriteFile(configFilePath(), []byte(`{"CRONITOR_HOSTNAME":"keep-host","CRONITOR_ENV":"keep-env"}`), 0600); err != nil {
+	if err := os.WriteFile(configFilePath(), []byte(`{"MONITORIO_HOSTNAME":"keep-host","MONITORIO_ENV":"keep-env"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, code, err := executeAuth("auth", "login", "--yes"); err != nil || code != 0 {
@@ -720,10 +720,10 @@ func TestAuthLogout_RevokesAndClears(t *testing.T) {
 	assertNoSecrets(t, stdout, stderr)
 
 	cfg := readAuthConfig(t)
-	if _, ok := cfg["CRONITOR_API_KEY"]; ok {
+	if _, ok := cfg["MONITORIO_API_KEY"]; ok {
 		t.Errorf("key still present: %#v", cfg)
 	}
-	if cfg["CRONITOR_HOSTNAME"] != "keep-host" {
+	if cfg["MONITORIO_HOSTNAME"] != "keep-host" {
 		t.Errorf("lost hostname: %#v", cfg)
 	}
 
@@ -745,7 +745,7 @@ func TestAuthLogout_UnmanagedRequiresForce(t *testing.T) {
 	defer cleanup()
 
 	viper.Set(varApiKey, "manual-key-not-from-auth")
-	if err := os.WriteFile(configFilePath(), []byte(`{"CRONITOR_API_KEY":"manual-key-not-from-auth"}`), 0600); err != nil {
+	if err := os.WriteFile(configFilePath(), []byte(`{"MONITORIO_API_KEY":"manual-key-not-from-auth"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -760,17 +760,17 @@ func TestAuthLogout_UnmanagedRequiresForce(t *testing.T) {
 
 const (
 	authStoredKey = authTestMachineKey
-	authEnvKey    = "cronitor_env_override_SECRET_eeee"
-	authFlagKey   = "cronitor_flag_override_SECRET_ffff"
+	authEnvKey    = "monitorio_env_override_SECRET_eeee"
+	authFlagKey   = "monitorio_flag_override_SECRET_ffff"
 )
 
 func writeManagedAuthConfig(t *testing.T, key, name string) {
 	t.Helper()
 	raw, err := json.Marshal(map[string]interface{}{
-		"CRONITOR_API_KEY":                 key,
-		"CRONITOR_AUTH_MANAGED":            true,
-		"CRONITOR_MACHINE_CREDENTIAL_NAME": name,
-		"CRONITOR_HOSTNAME":                "keep-host",
+		"MONITORIO_API_KEY":                 key,
+		"MONITORIO_AUTH_MANAGED":            true,
+		"MONITORIO_MACHINE_CREDENTIAL_NAME": name,
+		"MONITORIO_HOSTNAME":                "keep-host",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -784,10 +784,10 @@ func writeManagedAuthConfig(t *testing.T, key, name string) {
 func assertManagedKeyPreserved(t *testing.T, key string) {
 	t.Helper()
 	cfg := readAuthConfig(t)
-	if cfg["CRONITOR_API_KEY"] != key {
-		t.Fatalf("stored key changed: %#v", cfg["CRONITOR_API_KEY"])
+	if cfg["MONITORIO_API_KEY"] != key {
+		t.Fatalf("stored key changed: %#v", cfg["MONITORIO_API_KEY"])
 	}
-	if cfg["CRONITOR_AUTH_MANAGED"] != true {
+	if cfg["MONITORIO_AUTH_MANAGED"] != true {
 		t.Fatalf("managed metadata cleared: %#v", cfg)
 	}
 }
@@ -869,7 +869,7 @@ func TestAuthLogout_MatchingEnvOverrideStillRevokesStoredKey(t *testing.T) {
 		t.Errorf("expected confirmed logout: %s %s", stdout, stderr)
 	}
 	cfg := readAuthConfig(t)
-	if _, ok := cfg["CRONITOR_API_KEY"]; ok {
+	if _, ok := cfg["MONITORIO_API_KEY"]; ok {
 		t.Errorf("key still present: %#v", cfg)
 	}
 	if users := fake.deleteUsers(); len(users) != 1 || users[0] != authStoredKey {
@@ -947,7 +947,7 @@ func TestAuthLogout_401ClearsLocalWithoutClaimingRemoteRevoke(t *testing.T) {
 		t.Errorf("expected already-invalid message: %s %s", stdout, stderr)
 	}
 	cfg := readAuthConfig(t)
-	if _, ok := cfg["CRONITOR_API_KEY"]; ok {
+	if _, ok := cfg["MONITORIO_API_KEY"]; ok {
 		t.Errorf("401 should clear a locally stored invalid key: %#v", cfg)
 	}
 }
@@ -977,7 +977,7 @@ func TestAuthLogout_ViperSetWithoutEnvStillRevokesStoredKey(t *testing.T) {
 		t.Fatalf("DELETE must use the config key, not the viper override: %#v", users)
 	}
 	cfg := readAuthConfig(t)
-	if _, ok := cfg["CRONITOR_API_KEY"]; ok {
+	if _, ok := cfg["MONITORIO_API_KEY"]; ok {
 		t.Errorf("stored key should be cleared: %#v", cfg)
 	}
 }
@@ -1080,7 +1080,7 @@ func TestAuthLogout_ForceRemovesUnmanaged(t *testing.T) {
 	_, cleanup := withAuthTest(t, fake)
 	defer cleanup()
 
-	if err := os.WriteFile(configFilePath(), []byte(`{"CRONITOR_API_KEY":"manual-key-not-from-auth","CRONITOR_HOSTNAME":"keep-host"}`), 0600); err != nil {
+	if err := os.WriteFile(configFilePath(), []byte(`{"MONITORIO_API_KEY":"manual-key-not-from-auth","MONITORIO_HOSTNAME":"keep-host"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	viper.Set(varApiKey, "manual-key-not-from-auth")
@@ -1096,10 +1096,10 @@ func TestAuthLogout_ForceRemovesUnmanaged(t *testing.T) {
 		t.Fatalf("unmanaged --force must not DELETE remotely: %#v", users)
 	}
 	cfg := readAuthConfig(t)
-	if _, ok := cfg["CRONITOR_API_KEY"]; ok {
+	if _, ok := cfg["MONITORIO_API_KEY"]; ok {
 		t.Errorf("key still present: %#v", cfg)
 	}
-	if cfg["CRONITOR_HOSTNAME"] != "keep-host" {
+	if cfg["MONITORIO_HOSTNAME"] != "keep-host" {
 		t.Errorf("lost hostname: %#v", cfg)
 	}
 }
@@ -1126,7 +1126,7 @@ func TestAuthLogout_403ForceRemovesLocalOnly(t *testing.T) {
 		t.Errorf("expected local-only message: %s %s", stdout, stderr)
 	}
 	cfg := readAuthConfig(t)
-	if _, ok := cfg["CRONITOR_API_KEY"]; ok {
+	if _, ok := cfg["MONITORIO_API_KEY"]; ok {
 		t.Errorf("force should remove local key: %#v", cfg)
 	}
 }
@@ -1426,13 +1426,13 @@ func TestAuthLoginWaitContextDeadlineMatchesTimeout(t *testing.T) {
 func TestAuthLoginTimeoutPreservesCredential(t *testing.T) {
 	_, cleanup := withAuthTest(t, nil)
 	defer cleanup()
-	os.WriteFile(configFilePath(), []byte(`{"CRONITOR_API_KEY":"existing"}`), 0600)
+	os.WriteFile(configFilePath(), []byte(`{"MONITORIO_API_KEY":"existing"}`), 0600)
 	openBrowserFn = func(string) {}
 	_, _, code, _ := executeAuth("auth", "login", "--yes", "--timeout", "20ms")
 	if code == 0 {
 		t.Fatal("expected timeout")
 	}
-	if readAuthConfig(t)["CRONITOR_API_KEY"] != "existing" {
+	if readAuthConfig(t)["MONITORIO_API_KEY"] != "existing" {
 		t.Fatal("replaced credential on timeout")
 	}
 	// Listener must have been released even when login timed out.
@@ -1488,7 +1488,7 @@ func TestAuthLoginDenialAndExchangeFailurePreserveExistingCredential(t *testing.
 				}
 				_, cleanup := withAuthTest(t, fake)
 				defer cleanup()
-				os.WriteFile(configFilePath(), []byte(`{"CRONITOR_API_KEY":"existing"}`), 0600)
+				os.WriteFile(configFilePath(), []byte(`{"MONITORIO_API_KEY":"existing"}`), 0600)
 				callback := func(raw string) string {
 					value := testCallback(raw)
 					if denied {
@@ -1514,7 +1514,7 @@ func TestAuthLoginDenialAndExchangeFailurePreserveExistingCredential(t *testing.
 					t.Fatal("failed login succeeded")
 				}
 				assertNoSecrets(t, stdout, stderr)
-				if readAuthConfig(t)["CRONITOR_API_KEY"] != "existing" {
+				if readAuthConfig(t)["MONITORIO_API_KEY"] != "existing" {
 					t.Fatal("replaced credential")
 				}
 				fake.mu.Lock()
@@ -1534,13 +1534,13 @@ func TestAuthLoginCreateFailurePreservesExistingCredential(t *testing.T) {
 	fake.createStatus = 503
 	_, cleanup := withAuthTest(t, fake)
 	defer cleanup()
-	os.WriteFile(configFilePath(), []byte(`{"CRONITOR_API_KEY":"existing"}`), 0600)
+	os.WriteFile(configFilePath(), []byte(`{"MONITORIO_API_KEY":"existing"}`), 0600)
 	stdout, stderr, code, _ := executeAuth("auth", "login", "--yes")
 	if code == 0 {
 		t.Fatal("failed creation succeeded")
 	}
 	assertNoSecrets(t, stdout, stderr)
-	if readAuthConfig(t)["CRONITOR_API_KEY"] != "existing" {
+	if readAuthConfig(t)["MONITORIO_API_KEY"] != "existing" {
 		t.Fatal("replaced credential")
 	}
 }

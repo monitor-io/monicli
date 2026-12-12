@@ -19,7 +19,7 @@ import (
 	"github.com/monitor-io/monicli/lib"
 )
 
-// rerunAPI is a fake Cronitor API. GET returns the given monitors. Each PUT
+// rerunAPI is a fake Monitor.io API. GET returns the given monitors. Each PUT
 // body is recorded, and new monitors get the code "new" + the first 3
 // characters of their key.
 type rerunAPI struct {
@@ -95,7 +95,7 @@ func TestSyncRerunUnchangedSendsNothing(t *testing.T) {
 	api, apiURL := newRerunAPI(t, `{"name":"Nightly backup","key":"backup","schedules":["0 2 * * *"],"timezone":"America/New_York","attributes":{"key":"backup","code":"abc123"}}`)
 	asked := answerPrompts(t, keepName)
 	questions := answerConfirm(t, true)
-	body := "CRON_TZ=America/New_York\n0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n"
+	body := "CRON_TZ=America/New_York\n0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n"
 	path := writeCron(t, body)
 
 	runSyncArgs(t, apiURL, path)
@@ -115,7 +115,7 @@ func TestSyncRerunNotificationListSentOnlyWithFlag(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
 	api, apiURL := newRerunAPI(t, backupMonitor)
-	path := writeCron(t, "0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n")
+	path := writeCron(t, "0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n")
 
 	runSync(t, apiURL, path, "--notification-list", "oncall")
 
@@ -136,7 +136,7 @@ func TestSyncRerunDeletedMonitorWarnsAndKeepsLine(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
 	api, apiURL := newRerunAPI(t, backupMonitor)
-	body := "0 4 * * * cronitor exec gone99 /usr/bin/report.sh\n"
+	body := "0 4 * * * monicli exec gone99 /usr/bin/report.sh\n"
 	path := writeCron(t, body)
 
 	stderr := runSync(t, apiURL, path)
@@ -166,7 +166,7 @@ func TestSyncNewJobDoesNotSendNotify(t *testing.T) {
 	}
 	got := puts[0][0]
 	if _, ok := got["notify"]; ok {
-		t.Fatalf("new monitor payload has notify %v; Cronitor applies the default list when it is left out", got["notify"])
+		t.Fatalf("new monitor payload has notify %v; Monitor.io applies the default list when it is left out", got["notify"])
 	}
 	if !reflect.DeepEqual(got["tags"], []interface{}{"cron-job"}) || got["type"] != "job" {
 		t.Fatalf("new monitor payload = %v", got)
@@ -208,7 +208,7 @@ func TestSyncWarnsWhenMonitorListFails(t *testing.T) {
 		io.WriteString(w, `[]`)
 	}))
 	t.Cleanup(srv.Close)
-	path := writeCron(t, "0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n")
+	path := writeCron(t, "0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n")
 
 	stderr := runSync(t, srv.URL, path)
 
@@ -263,7 +263,7 @@ func TestSyncAsksOnlyAboutNewJobs(t *testing.T) {
 	_, apiURL := newRerunAPI(t, backupMonitor)
 	asked := answerPrompts(t, keepName)
 	answerConfirm(t, true)
-	path := writeCron(t, "0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n0 5 * * * /usr/bin/new-job.sh\n")
+	path := writeCron(t, "0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n0 5 * * * /usr/bin/new-job.sh\n")
 
 	runSyncArgs(t, apiURL, path)
 
@@ -286,7 +286,7 @@ func TestSyncWithMonitoredShowsMonitorNameAndRenames(t *testing.T) {
 	runSyncArgs(t, apiURL, path, "--with-monitored")
 
 	if len(*asked) != 1 || (*asked)[0] != "L1 Prune events" {
-		t.Fatalf("asked %v; want the monitor's name from Cronitor", *asked)
+		t.Fatalf("asked %v; want the monitor's name from Monitor.io", *asked)
 	}
 	puts := api.sent()
 	if len(puts) != 1 {
@@ -324,7 +324,7 @@ func TestSyncSummaryThenOnePrompt(t *testing.T) {
 	api, apiURL := newRerunAPI(t, backupMonitor)
 	answerPrompts(t, keepName)
 	questions := answerConfirm(t, true)
-	path := writeCron(t, "0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n0 5 * * * /usr/bin/new-job.sh\n0 6 * * * /usr/bin/other.sh\n")
+	path := writeCron(t, "0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n0 5 * * * /usr/bin/new-job.sh\n0 6 * * * /usr/bin/other.sh\n")
 
 	out := runSyncStdout(t, apiURL, path)
 
@@ -383,18 +383,18 @@ func TestSyncSkipForGoodWritesIgnoreMarker(t *testing.T) {
 	}
 }
 
-func TestSyncUpdatesNameCommentFromCronitor(t *testing.T) {
+func TestSyncUpdatesNameCommentFromMonitorio(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
 	api, apiURL := newRerunAPI(t, backupMonitor)
-	path := writeCron(t, "# Name: Old name\n0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n")
+	path := writeCron(t, "# Name: Old name\n0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n")
 
 	runSync(t, apiURL, path)
 
 	if len(api.sent()) != 0 {
-		t.Fatalf("sent %v; the name in Cronitor wins, nothing is sent", api.sent())
+		t.Fatalf("sent %v; the name in Monitor.io wins, nothing is sent", api.sent())
 	}
-	if want := "# Name: Nightly backup\n0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n"; readCron(t, path) != want {
+	if want := "# Name: Nightly backup\n0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n"; readCron(t, path) != want {
 		t.Fatalf("crontab:\n%s\nwant:\n%s", readCron(t, path), want)
 	}
 }
@@ -405,7 +405,7 @@ func TestSyncDryRunSendsNothing(t *testing.T) {
 	resetWithMonitored(t)
 	resetDryRun(t)
 	api, apiURL := newRerunAPI(t, backupMonitor)
-	body := "30 3 * * * cronitor exec abc123 /usr/bin/backup.sh\n0 5 * * * /usr/bin/new-job.sh\n"
+	body := "30 3 * * * monicli exec abc123 /usr/bin/backup.sh\n0 5 * * * /usr/bin/new-job.sh\n"
 	path := writeCron(t, body)
 
 	t.Run("auto", func(t *testing.T) {
@@ -416,7 +416,7 @@ func TestSyncDryRunSendsNothing(t *testing.T) {
 		if got := readCron(t, path); got != body {
 			t.Fatalf("dry run wrote the crontab:\n%s", got)
 		}
-		if !strings.Contains(lastSyncStdout, "30 3 * * * cronitor exec abc123") {
+		if !strings.Contains(lastSyncStdout, "30 3 * * * monicli exec abc123") {
 			t.Fatalf("stdout = %q; want the crontab", lastSyncStdout)
 		}
 		if !strings.Contains(stderr, "1 new") || !strings.Contains(stderr, "1 updated") {
@@ -505,7 +505,7 @@ func TestSyncInteractiveRerunSendsScheduleChange(t *testing.T) {
 	api, apiURL := newRerunAPI(t, backupMonitor)
 	asked := answerPrompts(t, keepName)
 	questions := answerConfirm(t, true)
-	path := writeCron(t, "TZ=UTC\n30 3 * * * cronitor exec abc123 /usr/bin/backup.sh\n")
+	path := writeCron(t, "TZ=UTC\n30 3 * * * monicli exec abc123 /usr/bin/backup.sh\n")
 
 	out := runSyncStdout(t, apiURL, path)
 
@@ -532,7 +532,7 @@ func TestSyncRerunTimezoneChangeSendsTimezone(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
 	api, apiURL := newRerunAPI(t, `{"name":"Nightly backup","key":"backup","schedules":["0 2 * * *"],"timezone":"UTC","attributes":{"key":"backup","code":"abc123"}}`)
-	path := writeCron(t, "CRON_TZ=America/New_York\n0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n")
+	path := writeCron(t, "CRON_TZ=America/New_York\n0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n")
 
 	runSync(t, apiURL, path)
 
@@ -546,7 +546,7 @@ func TestSyncRerunTimezoneChangeSendsTimezone(t *testing.T) {
 	}
 }
 
-// Pipelines such as "cronitor sync --auto file | crontab -" read stdout, so
+// Pipelines such as "monicli sync --auto file | crontab -" read stdout, so
 // --auto prints the crontab even when nothing changed, including --dry-run.
 func TestSyncAutoPrintsCrontabWhenNothingChanged(t *testing.T) {
 	for _, extra := range [][]string{{"--auto"}, {"--auto", "--dry-run"}} {
@@ -555,7 +555,7 @@ func TestSyncAutoPrintsCrontabWhenNothingChanged(t *testing.T) {
 			withNotificationList(t, "")
 			resetDryRun(t)
 			_, apiURL := newRerunAPI(t, backupMonitor)
-			body := "0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n"
+			body := "0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n"
 			path := writeCron(t, body)
 
 			runSyncArgs(t, apiURL, path, extra...)
@@ -571,13 +571,13 @@ func TestSyncAutoPrintsOriginalWhenShimInstallFails(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
 	_, apiURL := newRerunAPI(t, backupMonitor)
-	body := "0 2 * * * cronitor exec abc123 /usr/bin/backup.sh\n"
+	body := "0 2 * * * monicli exec abc123 /usr/bin/backup.sh\n"
 	path := writeCron(t, body)
 	blocked := filepath.Join(t.TempDir(), "not-a-dir")
 	if err := os.WriteFile(blocked, []byte("x"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	lib.ShimShellPathOverride = filepath.Join(blocked, "cronitor", "shell")
+	lib.ShimShellPathOverride = filepath.Join(blocked, "monicli", "shell")
 
 	var code int
 	oldExit := exitFn
@@ -589,7 +589,7 @@ func TestSyncAutoPrintsOriginalWhenShimInstallFails(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit %d; want 1 after the wrapper could not be installed", code)
 	}
-	if strings.Contains(lastSyncStdout, "SHELL=") || strings.Contains(lastSyncStdout, "CRONITOR=") {
+	if strings.Contains(lastSyncStdout, "SHELL=") || strings.Contains(lastSyncStdout, "MONITORIO=") || strings.Contains(lastSyncStdout, "CRONITOR=") {
 		t.Fatalf("stdout is the planned crontab:\n%s", lastSyncStdout)
 	}
 	if strings.TrimSpace(lastSyncStdout) != strings.TrimSpace(body) {
@@ -604,7 +604,7 @@ func TestSyncAutoPrintsOriginalWhenShimInstallFails(t *testing.T) {
 }
 
 // An API failure used to os.Exit inside applyPlan, skipping the deferred
-// print. `cronitor sync --auto file | crontab -` then installed an empty crontab.
+// print. `monicli sync --auto file | crontab -` then installed an empty crontab.
 func TestSyncAutoPrintsOriginalWhenAPIFails(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
@@ -656,7 +656,7 @@ func TestSyncAutoPrintsOriginalWhenAPIFails(t *testing.T) {
 }
 
 // A missing or unwritable file used to print nothing and exit 0, so
-// `cronitor sync --auto file | crontab -` installed an empty crontab.
+// `monicli sync --auto file | crontab -` installed an empty crontab.
 func TestSyncAutoExitsWhenCrontabMissingOrUnwritable(t *testing.T) {
 	withSyncFixture(t)
 	withNotificationList(t, "")
@@ -714,7 +714,7 @@ func TestSyncSilentStillConfirms(t *testing.T) {
 	api, apiURL := newRerunAPI(t, backupMonitor)
 	asked := answerPrompts(t, keepName)
 	questions := answerConfirm(t, false)
-	body := "30 3 * * * cronitor exec abc123 /usr/bin/backup.sh\n"
+	body := "30 3 * * * monicli exec abc123 /usr/bin/backup.sh\n"
 	path := writeCron(t, body)
 
 	runSyncArgs(t, apiURL, path, "--silent")

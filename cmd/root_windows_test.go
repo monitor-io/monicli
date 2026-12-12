@@ -29,7 +29,7 @@ func withPanickingTaskScheduler(t *testing.T) {
 func TestGetNextRunFromMonitorKeyRecoversFromTaskSchedulerPanic(t *testing.T) {
 	withPanickingTaskScheduler(t)
 
-	logFile := filepath.Join(t.TempDir(), "cronitor.log")
+	logFile := filepath.Join(t.TempDir(), "monicli.log")
 	oldLog := viper.GetString(varLog)
 	viper.Set(varLog, logFile)
 	t.Cleanup(func() { viper.Set(varLog, oldLog) })

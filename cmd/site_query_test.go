@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-// Pinned Sites API bodies for every `cronitor site query` example in --help.
+// Pinned Sites API bodies for every `monicli site query` example in --help.
 // Keys are the example line with surrounding whitespace removed. Values are
 // the exact JSON object POST /api/sites/query must send (key order is not
 // significant; encoding/json sorts keys).

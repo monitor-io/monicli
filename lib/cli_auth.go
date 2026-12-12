@@ -54,7 +54,7 @@ func (t *AuthorizationToken) Discard() {
 	t.IDToken = ""
 }
 
-// MachineCredential is the frozen Cronitor CLI machine-credential document.
+// MachineCredential is the frozen Monitor.io CLI machine-credential document.
 // GET /current never includes Key; POST create does, once. AccountAccess is
 // the one optional addition: a server that predates it omits the field,
 // which reads as false.

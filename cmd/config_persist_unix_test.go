@@ -14,8 +14,8 @@ import (
 )
 
 func TestPersistConfigFile_NewFileIsOwnerOnly(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"new"}`)); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"new"}`)); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -28,8 +28,8 @@ func TestPersistConfigFile_NewFileIsOwnerOnly(t *testing.T) {
 }
 
 func TestPersistConfigFile_Existing0644KeepsMode(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	original := []byte(`{"CRONITOR_HOSTNAME":"keep-me","CRONITOR_ENV":"keep-env"}`)
+	path := filepath.Join(t.TempDir(), "config.json")
+	original := []byte(`{"MONITORIO_HOSTNAME":"keep-me","MONITORIO_ENV":"keep-env"}`)
 	if err := os.WriteFile(path, original, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestPersistConfigFile_Existing0644KeepsMode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	updated := []byte(`{"CRONITOR_HOSTNAME":"keep-me","CRONITOR_ENV":"keep-env","CRONITOR_API_KEY":"test-api-key-not-real"}`)
+	updated := []byte(`{"MONITORIO_HOSTNAME":"keep-me","MONITORIO_ENV":"keep-env","MONITORIO_API_KEY":"test-api-key-not-real"}`)
 	_, stderr := captureOutput(t, func() {
 		if err := persistConfigFile(path, updated); err != nil {
 			t.Errorf("0644 persist should succeed: %v", err)
@@ -70,15 +70,15 @@ func TestPersistConfigFile_Existing0644KeepsMode(t *testing.T) {
 }
 
 func TestPersistConfigFile_Existing0640KeepsMode(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), 0640); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), 0640); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0640); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared","CRONITOR_API_KEY":"test-api-key-not-real"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared","MONITORIO_API_KEY":"test-api-key-not-real"}`)); err != nil {
 		t.Fatalf("0640 persist should succeed: %v", err)
 	}
 	info, err := os.Stat(path)
@@ -91,13 +91,13 @@ func TestPersistConfigFile_Existing0640KeepsMode(t *testing.T) {
 }
 
 func TestPersistConfigFile_Existing0600DoesNotWarn(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"owned"}`)); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"owned"}`)); err != nil {
 		t.Fatal(err)
 	}
 
 	_, stderr := captureOutput(t, func() {
-		if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"owned","CRONITOR_ENV":"prod"}`)); err != nil {
+		if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"owned","MONITORIO_ENV":"prod"}`)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -107,8 +107,8 @@ func TestPersistConfigFile_Existing0600DoesNotWarn(t *testing.T) {
 }
 
 func TestPersistConfigFileMode_RestrictNarrowsExisting0644(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), 0644); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0644); err != nil {
@@ -116,7 +116,7 @@ func TestPersistConfigFileMode_RestrictNarrowsExisting0644(t *testing.T) {
 	}
 
 	_, stderr := captureOutput(t, func() {
-		if err := persistConfigFileMode(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), true); err != nil {
+		if err := persistConfigFileMode(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), true); err != nil {
 			t.Errorf("restricted persist should succeed: %v", err)
 		}
 	})
@@ -133,8 +133,8 @@ func TestPersistConfigFileMode_RestrictNarrowsExisting0644(t *testing.T) {
 }
 
 func TestPersistConfigFile_SharedReadableNotice(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), 0644); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0644); err != nil {
@@ -142,7 +142,7 @@ func TestPersistConfigFile_SharedReadableNotice(t *testing.T) {
 	}
 
 	_, stderr := captureOutput(t, func() {
-		if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared","CRONITOR_API_KEY":"test-api-key-not-real"}`)); err != nil {
+		if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared","MONITORIO_API_KEY":"test-api-key-not-real"}`)); err != nil {
 			t.Errorf("persist should succeed: %v", err)
 		}
 	})
@@ -160,9 +160,9 @@ func TestPersistConfigFile_SharedReadableNotice(t *testing.T) {
 }
 
 func TestPersistConfigFile_NewFileNotice(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	_, stderr := captureOutput(t, func() {
-		if err := persistConfigFile(path, []byte(`{"CRONITOR_API_KEY":"test-api-key-not-real"}`)); err != nil {
+		if err := persistConfigFile(path, []byte(`{"MONITORIO_API_KEY":"test-api-key-not-real"}`)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -180,12 +180,12 @@ func TestPersistConfigFile_NewFileNotice(t *testing.T) {
 }
 
 func TestPersistConfigFile_RestrictedSaveIsQuiet(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"owned"}`)); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"owned"}`)); err != nil {
 		t.Fatal(err)
 	}
 	_, stderr := captureOutput(t, func() {
-		if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"owned","CRONITOR_ENV":"prod"}`)); err != nil {
+		if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"owned","MONITORIO_ENV":"prod"}`)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -196,8 +196,8 @@ func TestPersistConfigFile_RestrictedSaveIsQuiet(t *testing.T) {
 
 func TestConfigure_RestrictFlagNarrowsExistingFile(t *testing.T) {
 	resetConfigureTestState(t)
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), 0644); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0644); err != nil {
@@ -223,8 +223,8 @@ func TestPersistConfigFile_ExistingFileKeepsOwnerGroupAndXattrs(t *testing.T) {
 	if os.Getuid() != 0 {
 		t.Skip("needs root to set up a file owned by another user")
 	}
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), 0660); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), 0660); err != nil {
 		t.Fatal(err)
 	}
 	// nobody:nogroup, group-writable: the shape of a shared team config.
@@ -236,7 +236,7 @@ func TestPersistConfigFile_ExistingFileKeepsOwnerGroupAndXattrs(t *testing.T) {
 	}
 	// A user xattr stands in for a POSIX ACL, which Linux stores as the
 	// system.posix_acl_access xattr and copies through the same loop.
-	if err := unix.Setxattr(path, "user.cronitor_test", []byte("acl-stand-in"), 0); err != nil {
+	if err := unix.Setxattr(path, "user.monicli_test", []byte("acl-stand-in"), 0); err != nil {
 		t.Skipf("xattrs unsupported here: %v", err)
 	}
 	before, err := os.Stat(path)
@@ -244,7 +244,7 @@ func TestPersistConfigFile_ExistingFileKeepsOwnerGroupAndXattrs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared","CRONITOR_API_KEY":"test-api-key-not-real"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared","MONITORIO_API_KEY":"test-api-key-not-real"}`)); err != nil {
 		t.Fatalf("persist should succeed: %v", err)
 	}
 
@@ -260,25 +260,25 @@ func TestPersistConfigFile_ExistingFileKeepsOwnerGroupAndXattrs(t *testing.T) {
 		t.Errorf("mode changed to %#o, want 0660", perm)
 	}
 	buf := make([]byte, 64)
-	n, err := unix.Getxattr(path, "user.cronitor_test", buf)
+	n, err := unix.Getxattr(path, "user.monicli_test", buf)
 	if err != nil || string(buf[:n]) != "acl-stand-in" {
 		t.Errorf("xattr not preserved across save: n=%d err=%v", n, err)
 	}
 }
 
 func TestPersistConfigFileMode_RestrictDropsXattrsAndACLs(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), 0644); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := unix.Setxattr(path, "user.cronitor_grant", []byte("everyone-read"), 0); err != nil {
+	if err := unix.Setxattr(path, "user.monicli_grant", []byte("everyone-read"), 0); err != nil {
 		t.Skipf("xattrs unsupported here: %v", err)
 	}
 
-	if err := persistConfigFileMode(path, []byte(`{"CRONITOR_HOSTNAME":"shared"}`), true); err != nil {
+	if err := persistConfigFileMode(path, []byte(`{"MONITORIO_HOSTNAME":"shared"}`), true); err != nil {
 		t.Fatalf("restricted persist should succeed: %v", err)
 	}
 	info, err := os.Stat(path)
@@ -289,7 +289,7 @@ func TestPersistConfigFileMode_RestrictDropsXattrsAndACLs(t *testing.T) {
 		t.Errorf("restrict left mode %#o, want 0600", perm)
 	}
 	buf := make([]byte, 64)
-	if _, err := unix.Getxattr(path, "user.cronitor_grant", buf); err == nil {
+	if _, err := unix.Getxattr(path, "user.monicli_grant", buf); err == nil {
 		t.Error("--restrict must not carry ACL-style grants (xattrs) onto the owner-only file")
 	}
 }

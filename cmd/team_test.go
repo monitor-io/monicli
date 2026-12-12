@@ -161,7 +161,7 @@ func TestTeamList_NoAccountAccessShowsDetail(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("expected exit 1, got %d\n%s", code, output)
 	}
-	if !strings.Contains(output, "This API key has no account access. Run: cronitor auth login --admin") {
+	if !strings.Contains(output, "This API key has no account access. Run: monicli auth login --admin") {
 		t.Errorf("expected the server detail, got:\n%s", output)
 	}
 	if strings.Contains(output, "detail:") {
@@ -458,7 +458,7 @@ func TestValidateTeamMemberID(t *testing.T) {
 	}
 }
 
-// TestTeamList_EmailIDContract locks the list shape from cronitor#467:
+// TestTeamList_EmailIDContract locks the team list shape:
 // {"data":[...]} and each id is the member email. Decoding runs before the
 // format branch, so both table and json must accept that body. List values
 // are the stored casing; the command prints them unchanged.
@@ -690,7 +690,7 @@ func TestTeamContract_InviteRoleDeleteShapes(t *testing.T) {
 	})
 }
 
-// djangoTeamEmail models Django's one-pass decode; the server-side path cases are tested in cronitorio/cronitor#467 (route [^/]+]).
+// djangoTeamEmail models Django's one-pass decode for route [^/]+.
 // urllib.parse.unquote keeps a literal '+', turns '%2B' into '+', and turns
 // '%40' into '@'. It does not decode twice. A slash in the decoded segment,
 // or a trailing slash, does not match that route.

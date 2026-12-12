@@ -17,11 +17,11 @@ teardown() {
 #################
 
 @test "Status integration test without filter" {
-  skip "Integration test requires monitors to exist on Cronitor servers"
+  skip "Integration test requires monitors to exist on Monitor.io servers"
 }
 
 @test "Status integration test with filter" {
-  skip "Integration test requires monitor d3x0c1 to exist on Cronitor servers"
+  skip "Integration test requires monitor d3x0c1 to exist on Monitor.io servers"
 }
 
 @test "Status integration test with bad monitor code" {

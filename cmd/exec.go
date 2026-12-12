@@ -85,7 +85,7 @@ Example with no command output sent to Monitor.io:
 		}
 
 		// Earlier in the application a `--` is parsed into the args after the `exec` command to
-		// ensure that any flags passed to this command are not interpreted as flags to the cronitor app.
+		// ensure that any flags passed to this command are not interpreted as flags to monicli.
 		// Remove that.
 		if len(commandParts) > 0 && commandParts[0] == "--" {
 			commandParts = commandParts[1:]
@@ -157,7 +157,7 @@ func RunCommand(subcommand string, withEnvironment bool, withMonitoring bool) in
 	}
 
 	// Combine stdout and stderr from the command into a single buffer which we'll stream as stdout
-	// Alternatively we could pass stderr from the subcommand but I've chosen to only use it for CronitorCLI errors at the moment
+	// Alternatively we could pass stderr from the subcommand but I've chosen to only use it for monicli errors at the moment
 	execCmd.Stderr = execCmd.Stdout
 
 	// Invoke subcommand and send a message when it's done
@@ -198,7 +198,7 @@ func RunCommand(subcommand string, withEnvironment bool, withMonitoring bool) in
 			signal.Stop(sigChan)
 			close(sigChan)
 
-			// Send output to Cronitor and clean up after the temp file
+			// Send output to Monitor.io and clean up after the temp file
 			outputForPing := gatherOutput(tempFile, true)
 			var metrics map[string]int = nil
 			if tempFile != nil {

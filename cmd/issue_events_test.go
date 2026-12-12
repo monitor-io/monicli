@@ -12,7 +12,7 @@ import (
 )
 
 func TestIssueEventsSubscribePostsURLAndPrintsSecret(t *testing.T) {
-	const targetURL = "https://example.com/webhooks/cronitor"
+	const targetURL = "https://example.com/webhooks/monitorio"
 	const secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 	var gotMethod, gotPath string

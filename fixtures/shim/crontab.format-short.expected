@@ -1,5 +1,5 @@
-SHELL=/etc/cronitor/shell
-# Fixture for `cronitor sync` with the shell shim.
+SHELL=/etc/monicli/shell
+# Fixture for `monicli sync` with the shell shim.
 # lib/shell_shim_golden_test.go writes this with every job monitored and
 # compares the result to crontab.expected (run with -update to regenerate).
 # cmd/shell_shim_fixture_test.go runs each job line, before and after, and
@@ -8,7 +8,7 @@ SHELL=/etc/cronitor/shell
 MAILTO=""
 PATH=/usr/local/bin:/usr/bin:/bin
 
-# --- plain commands (new lines get CRONITOR=<key>) ---
+# --- plain commands (new lines get MONITORIO=<key>) ---
 0 1 * * * MONITORIO=new10 echo plain
 0 2 * * * MONITORIO=new11 echo "two  spaces"   >  /dev/null; echo after-redirect
 0 3 * * * MONITORIO=new12 "$FIXTURE/my app/run.sh" --flag "x y"
@@ -28,7 +28,7 @@ PATH=/usr/local/bin:/usr/bin:/bin
 0 17 * * * CRONITOR=keep10 CRONITOR_ENV=staging echo marker-with-env
 
 # --- already wrapped with exec (left as exec; --format=short converts all
-# but the --config line, which a CRONITOR= line cannot carry) ---
+# but the --config line, which a MONITORIO= line cannot carry) ---
 0 13 * * * MONITORIO=keep4 echo exec-plain
 0 14 * * * MONITORIO=keep5 cd /tmp && echo exec-compound
 0 15 * * * MONITORIO=keep6 MONITORIO_NO_STDOUT=1 echo exec-no-stdout

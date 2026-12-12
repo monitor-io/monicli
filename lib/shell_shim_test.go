@@ -65,7 +65,7 @@ func TestUnmonitoredLinesAreNotRewritten(t *testing.T) {
 		t.Run(line, func(t *testing.T) {
 			ct := parseContent(t, line)
 			ct.WriteMode = WriteModeShim
-			ct.ShimShellPath = "/etc/cronitor/shell"
+			ct.ShimShellPath = "/etc/monicli/shell"
 			if got := strings.TrimSpace(ct.Write()); got != line {
 				t.Fatalf("shim write rewrote an unmonitored line\n got %s\nwant %s", got, line)
 			}
@@ -74,14 +74,14 @@ func TestUnmonitoredLinesAreNotRewritten(t *testing.T) {
 }
 
 func TestExecFallbacksPlaceNoStdoutAfterExec(t *testing.T) {
-	original := viper.GetString("CRONITOR_ENV")
-	viper.Set("CRONITOR_ENV", "staging")
-	t.Cleanup(func() { viper.Set("CRONITOR_ENV", original) })
+	original := viper.GetString("MONITORIO_ENV")
+	viper.Set("MONITORIO_ENV", "staging")
+	t.Cleanup(func() { viper.Set("MONITORIO_ENV", original) })
 
-	ct := parseContent(t, `0 1 * * * /opt/cronitor --env staging --no-stdout exec k1 /bin/echo already`)
+	ct := parseContent(t, `0 1 * * * /opt/monicli --env staging --no-stdout exec k1 /bin/echo already`)
 	ct.WriteMode = WriteModeShim
 	got := ct.Write()
-	if !strings.Contains(got, "/opt/cronitor --env staging exec --no-stdout k1 /bin/echo already") || strings.Contains(got, "--no-stdout exec") {
+	if !strings.Contains(got, "/opt/monicli --env staging exec --no-stdout k1 /bin/echo already") || strings.Contains(got, "--no-stdout exec") {
 		t.Fatalf("flagged exec line wrote %s", got)
 	}
 
@@ -129,21 +129,21 @@ func TestResolveShimInstallPathDoesNotCreateDirectories(t *testing.T) {
 	_ = ResolveShimInstallPath()
 	_, err = os.Stat("/etc/monicli")
 	if !existed && err == nil {
-		t.Fatal("ResolveShimInstallPath created /etc/cronitor")
+		t.Fatal("ResolveShimInstallPath created /etc/monicli")
 	}
 }
 
 func TestInstallShimKeepsSymlinkPath(t *testing.T) {
 	dir := t.TempDir()
-	bin := filepath.Join(dir, "real-cronitor")
+	bin := filepath.Join(dir, "real-monicli")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "cronitor")
+	link := filepath.Join(dir, "monicli")
 	if err := os.Symlink(bin, link); err != nil {
 		t.Fatal(err)
 	}
-	dest := filepath.Join(dir, ".cronitor", "shell")
+	dest := filepath.Join(dir, ".monicli", "shell")
 	if _, err := InstallShimWrapper(dest, link); err != nil {
 		t.Fatal(err)
 	}
@@ -151,15 +151,15 @@ func TestInstallShimKeepsSymlinkPath(t *testing.T) {
 	if !strings.Contains(body, link) {
 		t.Fatalf("wrapper dropped the invoked path:\n%s", body)
 	}
-	if strings.Contains(body, "real-cronitor") {
+	if strings.Contains(body, "real-monicli") {
 		t.Fatalf("wrapper resolved the symlink:\n%s", body)
 	}
 }
 
-func TestInstallShimRejectsRelativeCronitorUnderEtc(t *testing.T) {
-	_, err := InstallShimWrapper("/etc/cronitor/shell", "cronitor")
+func TestInstallShimRejectsRelativeMonicliUnderEtc(t *testing.T) {
+	_, err := InstallShimWrapper("/etc/monicli/shell", "monicli")
 	if err == nil {
-		t.Fatal("relative cronitor path was accepted under /etc")
+		t.Fatal("relative monicli path was accepted under /etc")
 	}
 }
 

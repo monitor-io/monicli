@@ -102,7 +102,7 @@ func TestConfigure_SavesPingApiHost(t *testing.T) {
 	resetConfigureTestState(t)
 	oldHost := viper.GetString(varPingApiHost)
 	t.Cleanup(func() { viper.Set(varPingApiHost, oldHost) })
-	path := filepath.Join(t.TempDir(), "cronitor.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	viper.Set(varConfig, path)
 	viper.Set(varPingApiHost, "eu.cronitor.link")
 

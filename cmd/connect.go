@@ -435,7 +435,7 @@ func connectInfo(msg string) {
 
 func printTelegramInstructions() {
 	connectHumanPrintln(`To connect Telegram:
-1. Open Telegram and start a chat with the Cronitor Telegram bot
+1. Open Telegram and start a chat with the Monitor.io Telegram bot
 2. Follow the bot instructions to link this Monitor.io account
 3. This command will detect the new integration automatically`)
 }

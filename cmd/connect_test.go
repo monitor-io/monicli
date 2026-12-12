@@ -42,7 +42,7 @@ func withConnectTest(t *testing.T, mockURL string) func() {
 	openBrowserFn = func(string) {}
 	resetSecretRedaction()
 	verbose = false
-	viper.Set("CRONITOR_LOG", "")
+	viper.Set(varLog, "")
 	return func() {
 		cleanup()
 		// Tests elsewhere call Execute on a subcommand, which re-runs the root
@@ -58,7 +58,7 @@ func withConnectTest(t *testing.T, mockURL string) func() {
 		readLineFn = oldLine
 		nowFn = oldNow
 		verbose = false
-		viper.Set("CRONITOR_LOG", "")
+		viper.Set(varLog, "")
 	}
 }
 
@@ -463,7 +463,7 @@ func TestConnect_Telegram_MatchByLabelDiff(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit 0, got %d\n%s", code, output)
 	}
-	if !strings.Contains(output, "Cronitor Telegram bot") {
+	if !strings.Contains(output, "Monitor.io Telegram bot") {
 		t.Errorf("expected Telegram bot instructions, got:\n%s", output)
 	}
 	if !strings.Contains(output, "New Bot") {

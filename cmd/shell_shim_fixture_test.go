@@ -23,11 +23,11 @@ import (
 )
 
 // TestShimFixtureRuns runs every marked job in the default and
-// --format=short outputs through the real wrapper and cronitor exec, and runs
+// --format=short outputs through the real wrapper and monicli exec, and runs
 // the matching line from crontab.input with /bin/sh. Output and exit code must
 // match, and the marked run must send a run ping and a final ping. The test
 // binary is on PATH as cronitor and monicli, so original exec lines run
-// through the real `cronitor exec`.
+// through the real `monicli exec` / legacy `cronitor exec`.
 func TestShimFixtureRuns(t *testing.T) {
 	fixture := t.TempDir()
 	app := filepath.Join(fixture, "my app")
@@ -55,7 +55,7 @@ func TestShimFixtureRuns(t *testing.T) {
 	defer server.Close()
 
 	wrapper := installRealShim(t, os.Args[0])
-	env := shimEnv("FIXTURE="+fixture, "CRONITOR_SHIM_PING_HOST="+server.URL,
+	env := shimEnv("FIXTURE="+fixture, "MONICLI_SHIM_PING_HOST="+server.URL,
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	input := fixtureJobs(t, "crontab.input")
@@ -109,9 +109,9 @@ func TestShimFixtureRuns(t *testing.T) {
 					if got := normalizePings(pings); len(wantPings) > 0 && got != wantPings {
 						t.Fatalf("pings differ from the original exec line\n  input:   %s\n%s\n  written: %s\n%s", original, wantPings, field, got)
 					}
-					// A CRONITOR_ENV setting must reach the pings.
-					if strings.Contains(field, " CRONITOR_ENV=staging ") && !strings.Contains(normalizePings(pings), "env=staging") {
-						t.Fatalf("CRONITOR_ENV did not reach the pings:\n%s", strings.Join(pings, "\n"))
+					// A MONITORIO_ENV / CRONITOR_ENV setting must reach the pings.
+					if (strings.Contains(field, " MONITORIO_ENV=staging ") || strings.Contains(field, " CRONITOR_ENV=staging ")) && !strings.Contains(normalizePings(pings), "env=staging") {
+						t.Fatalf("env setting did not reach the pings:\n%s", strings.Join(pings, "\n"))
 					}
 				})
 			}
@@ -239,7 +239,7 @@ func runCronField(t *testing.T, shell, field string, env []string) (string, int)
 }
 
 // normalizePings keeps the parts of each ping that must match between an
-// exec line and its CRONITOR= line: path, env, message and exit code.
+// exec line and its MONITORIO=/CRONITOR= line: path, env, message and exit code.
 func normalizePings(pings []string) string {
 	var out []string
 	for _, p := range pings {

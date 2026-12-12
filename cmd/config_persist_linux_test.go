@@ -66,8 +66,8 @@ func hasAccessACL(t *testing.T, path string) bool {
 
 func TestPersistConfigFile_DoesNotInheritDirectoryDefaultACL(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"h"}`), 0640); err != nil {
+	path := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"h"}`), 0640); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0640); err != nil {
@@ -84,7 +84,7 @@ func TestPersistConfigFile_DoesNotInheritDirectoryDefaultACL(t *testing.T) {
 		t.Skip("default ACL not inherited on this filesystem")
 	}
 
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"h","CRONITOR_API_KEY":"test-api-key-not-real"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"h","MONITORIO_API_KEY":"test-api-key-not-real"}`)); err != nil {
 		t.Fatalf("persist: %v", err)
 	}
 	if hasAccessACL(t, path) {
@@ -111,7 +111,7 @@ func TestPersistConfigFile_NewAndRestrictedFilesCarryNoInheritedACL(t *testing.T
 	}
 
 	newFile := filepath.Join(dir, "new.json")
-	if err := persistConfigFile(newFile, []byte(`{"CRONITOR_API_KEY":"test-api-key-not-real"}`)); err != nil {
+	if err := persistConfigFile(newFile, []byte(`{"MONITORIO_API_KEY":"test-api-key-not-real"}`)); err != nil {
 		t.Fatal(err)
 	}
 	if hasAccessACL(t, newFile) {
@@ -122,7 +122,7 @@ func TestPersistConfigFile_NewAndRestrictedFilesCarryNoInheritedACL(t *testing.T
 	if err := os.WriteFile(existing, []byte(`{}`), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := persistConfigFileMode(existing, []byte(`{"CRONITOR_API_KEY":"test-api-key-not-real"}`), true); err != nil {
+	if err := persistConfigFileMode(existing, []byte(`{"MONITORIO_API_KEY":"test-api-key-not-real"}`), true); err != nil {
 		t.Fatal(err)
 	}
 	if hasAccessACL(t, existing) {
@@ -131,8 +131,8 @@ func TestPersistConfigFile_NewAndRestrictedFilesCarryNoInheritedACL(t *testing.T
 }
 
 func TestPersistConfigFile_CopiesExistingAccessACLExactly(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cronitor.json")
-	if err := os.WriteFile(path, []byte(`{"CRONITOR_HOSTNAME":"h"}`), 0640); err != nil {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_HOSTNAME":"h"}`), 0640); err != nil {
 		t.Fatal(err)
 	}
 	access := posixACL(
@@ -152,7 +152,7 @@ func TestPersistConfigFile_CopiesExistingAccessACLExactly(t *testing.T) {
 	}
 	want = want[:n]
 
-	if err := persistConfigFile(path, []byte(`{"CRONITOR_HOSTNAME":"h","CRONITOR_ENV":"prod"}`)); err != nil {
+	if err := persistConfigFile(path, []byte(`{"MONITORIO_HOSTNAME":"h","MONITORIO_ENV":"prod"}`)); err != nil {
 		t.Fatalf("persist: %v", err)
 	}
 	got := make([]byte, 256)

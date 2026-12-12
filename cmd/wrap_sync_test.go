@@ -60,10 +60,10 @@ func TestDiscoverSyncKeepsWrappedPrefix(t *testing.T) {
 	isAutoDiscover, isSilent, dryRun, noStdoutPassthru = true, true, false, true
 	existingMonitors = ExistingMonitors{}
 	notificationList = ""
-	withCronitorEnv(t, "prod")
+	withMonitorioEnv(t, "prod")
 
 	path := filepath.Join(t.TempDir(), "crontab")
-	original := "# Name: Backup\n0 * * * * /opt/cronitor --env staging -c alt.json exec k1 /bin/true\n"
+	original := "# Name: Backup\n0 * * * * /opt/monicli --env staging -c alt.json exec k1 /bin/true\n"
 	if err := os.WriteFile(path, []byte(original), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -80,17 +80,17 @@ func TestDiscoverSyncKeepsWrappedPrefix(t *testing.T) {
 	if first != second {
 		t.Fatalf("sync output changed\n first: %s\nsecond: %s", first, second)
 	}
-	want := "# Name: Backup\n0 * * * * /opt/cronitor --env staging -c alt.json exec --no-stdout k1 /bin/true\n"
+	want := "# Name: Backup\n0 * * * * /opt/monicli --env staging -c alt.json exec --no-stdout k1 /bin/true\n"
 	if second != want {
 		t.Fatalf("sync wrote %q", second)
 	}
 }
 
-func withCronitorEnv(t *testing.T, env string) {
+func withMonitorioEnv(t *testing.T, env string) {
 	t.Helper()
-	prev := viper.GetString("CRONITOR_ENV")
-	viper.Set("CRONITOR_ENV", env)
-	t.Cleanup(func() { viper.Set("CRONITOR_ENV", prev) })
+	prev := viper.GetString("MONITORIO_ENV")
+	viper.Set("MONITORIO_ENV", env)
+	t.Cleanup(func() { viper.Set("MONITORIO_ENV", prev) })
 }
 
 func readCrontab(t *testing.T, path string) string {

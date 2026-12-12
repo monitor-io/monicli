@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-# Tests for tests/cleanup-ci-monitors.sh using a stub cronitor binary.
+# Tests for tests/cleanup-ci-monitors.sh using a stub monicli binary.
 # The stub records every invocation and never touches the network.
 
 setup() {
@@ -16,7 +16,7 @@ setup() {
   # The stub returns list-responses/1.json on the first list call,
   # list-responses/2.json on the second, and so on. When no file
   # exists, it returns an empty monitor list.
-  cat > "$STUB_DIR/cronitor" <<'STUB'
+  cat > "$STUB_DIR/monicli" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_CALLS"
 if [ "$1 $2" = "monitor list" ]; then
@@ -27,8 +27,8 @@ fi
 if [ "$1 $2" = "monitor delete" ]; then exit "${STUB_DELETE_EXIT:-0}"; fi
 exit 0
 STUB
-  chmod +x "$STUB_DIR/cronitor"
-  export CRONITOR_BIN="$STUB_DIR/cronitor"
+  chmod +x "$STUB_DIR/monicli"
+  export MONICLI_BIN="$STUB_DIR/monicli"
 }
 
 @test "Cleanup deletes every monitor whose name carries the runner hostname" {
@@ -69,7 +69,7 @@ JSON
 }
 
 @test "Cleanup passes the API key from the environment" {
-  CRONITOR_API_KEY=secret123 run ./cleanup-ci-monitors.sh runnervmtest1
+  MONITORIO_API_KEY=secret123 run ./cleanup-ci-monitors.sh runnervmtest1
   [ "$status" -eq 0 ]
   grep -q "^monitor list .*-k secret123" "$STUB_CALLS"
 }

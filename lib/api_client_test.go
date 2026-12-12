@@ -18,7 +18,7 @@ func newTestClient(serverURL string) *lib.APIClient {
 	return &lib.APIClient{
 		BaseURL:   serverURL,
 		ApiKey:    "test-api-key-1234567890",
-		UserAgent: "CronitorCLI/test",
+		UserAgent: "Monicli/test",
 		IsDev:     false,
 		Logger:    nil,
 	}
@@ -233,8 +233,8 @@ func TestAPIClient_Headers(t *testing.T) {
 	mock.On("GET", "/monitors", 200, `{}`)
 
 	// Ensure no version is configured
-	viper.Set("CRONITOR_API_VERSION", "")
-	defer viper.Set("CRONITOR_API_VERSION", "")
+	viper.Set("MONITORIO_API_VERSION", "")
+	defer viper.Set("MONITORIO_API_VERSION", "")
 
 	client := newTestClient(mock.Server.URL)
 	_, err := client.GET("/monitors", nil)
@@ -250,8 +250,8 @@ func TestAPIClient_Headers(t *testing.T) {
 	}
 
 	// User-Agent
-	if ua := req.Headers.Get("User-Agent"); ua != "CronitorCLI/test" {
-		t.Errorf("expected User-Agent CronitorCLI/test, got %q", ua)
+	if ua := req.Headers.Get("User-Agent"); ua != "Monicli/test" {
+		t.Errorf("expected User-Agent Monicli/test, got %q", ua)
 	}
 
 	// Cronitor-Version should NOT be sent when no version configured
@@ -529,9 +529,9 @@ func TestAPIResponse_ParseError_ErrorsArray(t *testing.T) {
 func TestAPIResponse_ParseError_DetailField(t *testing.T) {
 	resp := &lib.APIResponse{
 		StatusCode: 403,
-		Body:       []byte(`{"detail":"This API key has no account access. Run: cronitor auth login --admin"}`),
+		Body:       []byte(`{"detail":"This API key has no account access. Run: monicli auth login --admin"}`),
 	}
-	if msg := resp.ParseError(); msg != "This API key has no account access. Run: cronitor auth login --admin" {
+	if msg := resp.ParseError(); msg != "This API key has no account access. Run: monicli auth login --admin" {
 		t.Errorf("expected the detail message, got %q", msg)
 	}
 }
@@ -1184,8 +1184,8 @@ func TestVersionHeader_NotSentWhenUnset(t *testing.T) {
 
 	mock.On("GET", "/monitors", 200, `{}`)
 
-	viper.Set("CRONITOR_API_VERSION", "")
-	defer viper.Set("CRONITOR_API_VERSION", "")
+	viper.Set("MONITORIO_API_VERSION", "")
+	defer viper.Set("MONITORIO_API_VERSION", "")
 
 	client := newTestClient(mock.Server.URL)
 	_, err := client.GET("/monitors", nil)
@@ -1205,8 +1205,8 @@ func TestVersionHeader_SentWhenConfigured(t *testing.T) {
 
 	mock.On("GET", "/monitors", 200, `{}`)
 
-	viper.Set("CRONITOR_API_VERSION", "2025-11-28")
-	defer viper.Set("CRONITOR_API_VERSION", "")
+	viper.Set("MONITORIO_API_VERSION", "2025-11-28")
+	defer viper.Set("MONITORIO_API_VERSION", "")
 
 	client := newTestClient(mock.Server.URL)
 	_, err := client.GET("/monitors", nil)
@@ -1230,8 +1230,8 @@ func TestVersionHeader_DifferentVersionValues(t *testing.T) {
 	for _, version := range versions {
 		t.Run(version, func(t *testing.T) {
 			mock.Reset()
-			viper.Set("CRONITOR_API_VERSION", version)
-			defer viper.Set("CRONITOR_API_VERSION", "")
+			viper.Set("MONITORIO_API_VERSION", version)
+			defer viper.Set("MONITORIO_API_VERSION", "")
 
 			client := newTestClient(mock.Server.URL)
 			_, err := client.GET("/monitors", nil)
@@ -1253,8 +1253,8 @@ func TestVersionHeader_AppliesAcrossAllMethods(t *testing.T) {
 
 	mock.SetDefault(200, `{}`)
 
-	viper.Set("CRONITOR_API_VERSION", "2025-11-28")
-	defer viper.Set("CRONITOR_API_VERSION", "")
+	viper.Set("MONITORIO_API_VERSION", "2025-11-28")
+	defer viper.Set("MONITORIO_API_VERSION", "")
 
 	client := newTestClient(mock.Server.URL)
 
@@ -1291,8 +1291,8 @@ func TestVersionHeader_NotSentAcrossAllMethods(t *testing.T) {
 
 	mock.SetDefault(200, `{}`)
 
-	viper.Set("CRONITOR_API_VERSION", "")
-	defer viper.Set("CRONITOR_API_VERSION", "")
+	viper.Set("MONITORIO_API_VERSION", "")
+	defer viper.Set("MONITORIO_API_VERSION", "")
 
 	client := newTestClient(mock.Server.URL)
 
@@ -1329,12 +1329,12 @@ func TestVersionHeader_ViperPriority_EnvOverridesConfig(t *testing.T) {
 	mock.On("GET", "/monitors", 200, `{}`)
 
 	// Simulate config file value
-	viper.Set("CRONITOR_API_VERSION", "2020-10-01")
-	defer viper.Set("CRONITOR_API_VERSION", "")
+	viper.Set("MONITORIO_API_VERSION", "2020-10-01")
+	defer viper.Set("MONITORIO_API_VERSION", "")
 
 	// Env var should override (viper.AutomaticEnv handles this in production;
 	// in tests we simulate by setting the viper key directly)
-	viper.Set("CRONITOR_API_VERSION", "2025-11-28")
+	viper.Set("MONITORIO_API_VERSION", "2025-11-28")
 
 	client := newTestClient(mock.Server.URL)
 	_, err := client.GET("/monitors", nil)

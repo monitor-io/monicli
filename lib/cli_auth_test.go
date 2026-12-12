@@ -13,7 +13,7 @@ import (
 
 const (
 	testAccessToken = "WORKOS_ACCESS_TOKEN_SECRET_do_not_print"
-	testMachineKey  = "cronitor_machine_key_SECRET_do_not_print"
+	testMachineKey  = "monitorio_machine_key_SECRET_do_not_print"
 )
 
 func TestCreateMachineCredential_FrozenContract(t *testing.T) {
@@ -232,6 +232,7 @@ func withClearedAuthKitURL(t *testing.T) {
 	old := lib.WorkOSAuthKitURLOverride
 	lib.WorkOSAuthKitURLOverride = ""
 	t.Cleanup(func() { lib.WorkOSAuthKitURLOverride = old })
+	t.Setenv("MONITORIO_WORKOS_AUTHKIT_URL", "")
 	t.Setenv("CRONITOR_WORKOS_AUTHKIT_URL", "")
 }
 
@@ -254,13 +255,14 @@ func TestWorkOSClientID_ProductionDefaultAndOverrides(t *testing.T) {
 
 	const productionClientID = "client_01M2S35Z13KFG88QDXA7W8A41K"
 	for _, env := range []string{"", "   ", "\t"} {
+		t.Setenv("MONITORIO_WORKOS_CLIENT_ID", env)
 		t.Setenv("CRONITOR_WORKOS_CLIENT_ID", env)
 		if got := lib.WorkOSClientID(); got != productionClientID {
 			t.Errorf("env %q: WorkOSClientID() = %q, want %q", env, got, productionClientID)
 		}
 	}
 
-	t.Setenv("CRONITOR_WORKOS_CLIENT_ID", " client_staging ")
+	t.Setenv("MONITORIO_WORKOS_CLIENT_ID", " client_staging ")
 	if got := lib.WorkOSClientID(); got != "client_staging" {
 		t.Errorf("environment override: got %q", got)
 	}
@@ -274,6 +276,7 @@ func TestWorkOSAuthKitURL_EmptyAndWhitespaceEnvUseDefault(t *testing.T) {
 	withClearedAuthKitURL(t)
 
 	for _, env := range []string{"", "   ", "\t"} {
+		t.Setenv("MONITORIO_WORKOS_AUTHKIT_URL", env)
 		t.Setenv("CRONITOR_WORKOS_AUTHKIT_URL", env)
 		if got := lib.WorkOSAuthKitURL(); got != lib.DefaultWorkOSAuthKitURL {
 			t.Errorf("env %q: WorkOSAuthKitURL() = %q, want default %q", env, got, lib.DefaultWorkOSAuthKitURL)
@@ -285,7 +288,7 @@ func TestWorkOSAuthKitURL_OverrideAndEnvPrecedence(t *testing.T) {
 	old := lib.WorkOSAuthKitURLOverride
 	t.Cleanup(func() { lib.WorkOSAuthKitURLOverride = old })
 
-	t.Setenv("CRONITOR_WORKOS_AUTHKIT_URL", "https://env.example/authkit/")
+	t.Setenv("MONITORIO_WORKOS_AUTHKIT_URL", "https://env.example/authkit/")
 	lib.WorkOSAuthKitURLOverride = ""
 	if got := lib.WorkOSAuthKitURL(); got != "https://env.example/authkit" {
 		t.Errorf("env override: got %q", got)
@@ -297,6 +300,7 @@ func TestWorkOSAuthKitURL_OverrideAndEnvPrecedence(t *testing.T) {
 	}
 
 	lib.WorkOSAuthKitURLOverride = ""
+	t.Setenv("MONITORIO_WORKOS_AUTHKIT_URL", "")
 	t.Setenv("CRONITOR_WORKOS_AUTHKIT_URL", "")
 	if got := lib.WorkOSAuthKitURL(); got != "https://auth.cronitor.io" {
 		t.Errorf("cleared override/env must fall back to AuthKit default: got %q", got)

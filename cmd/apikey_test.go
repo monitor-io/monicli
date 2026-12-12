@@ -165,7 +165,7 @@ func TestAPIKeyList_NoAccountAccessShowsDetail(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("expected exit 1, got %d\n%s", code, output)
 	}
-	if !strings.Contains(output, "Run: cronitor auth login --admin") {
+	if !strings.Contains(output, "Run: monicli auth login --admin") {
 		t.Errorf("expected the server detail, got:\n%s", output)
 	}
 }
@@ -576,7 +576,7 @@ func TestRedactAPIKeyLogMessage_RemembersKeyForLaterErrors(t *testing.T) {
 	t.Cleanup(resetSecretRedaction)
 
 	_ = redactAPIKeyLogMessage(`Response Body: {"data":[{"key":"` + apiKeyTestCustom + `"}]}`)
-	got := redactAPIKeyLogMessage("request failed: GET https://cronitor.io/api/keys/" + apiKeyTestCustom)
+	got := redactAPIKeyLogMessage("request failed: GET https://monitor.io/api/keys/" + apiKeyTestCustom)
 	assertNoAPIKeys(t, "later error", got)
 	if !strings.Contains(got, "[REDACTED]") {
 		t.Errorf("expected the remembered key to be redacted, got %q", got)

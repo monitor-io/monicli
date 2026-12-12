@@ -16,13 +16,13 @@ var issueEventsCmd = &cobra.Command{
 	Short: "Manage the org-level issue event webhook",
 	Long: `Manage the organization-level issue event webhook.
 
-Cronitor POSTs JSON for issue.opened, issue.reopened, issue.alerted, issue.recovered and issue.resolved to one URL per organization, independent of notification lists.
+Monitor.io POSTs JSON for issue.opened, issue.reopened, issue.alerted, issue.recovered and issue.resolved to one URL per organization, independent of notification lists.
 
 Examples:
   monicli issue-events list
   monicli issue-events list --format json
-  monicli issue-events subscribe https://example.com/webhooks/cronitor
-  monicli issue-events subscribe https://example.com/webhooks/cronitor --format json
+  monicli issue-events subscribe https://example.com/webhooks/monitorio
+  monicli issue-events subscribe https://example.com/webhooks/monitorio --format json
   monicli issue-events unsubscribe`,
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(viper.GetString(varApiKey)) < 10 {
@@ -113,8 +113,8 @@ var issueEventsSubscribeCmd = &cobra.Command{
 Replaces any existing subscription URL and rotates the signing secret.
 
 Examples:
-  monicli issue-events subscribe https://example.com/webhooks/cronitor
-  monicli issue-events subscribe https://example.com/webhooks/cronitor --format json`,
+  monicli issue-events subscribe https://example.com/webhooks/monitorio
+  monicli issue-events subscribe https://example.com/webhooks/monitorio --format json`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		body, err := json.Marshal(map[string]string{"url": args[0]})

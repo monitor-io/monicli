@@ -141,7 +141,7 @@ type MonitorSummary struct {
 	} `json:"attributes,omitempty"`
 }
 
-type CronitorApi struct {
+type MonitorioAPI struct {
 	IsDev          bool
 	IsAutoDiscover bool
 	ApiKey         string
@@ -169,7 +169,7 @@ func (fi *RuleValue) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (api CronitorApi) PutMonitors(monitors map[string]*Monitor) (map[string]*Monitor, error) {
+func (api MonitorioAPI) PutMonitors(monitors map[string]*Monitor) (map[string]*Monitor, error) {
 	url := api.Url()
 	if api.IsAutoDiscover {
 		url = url + "?auto-discover=1"
@@ -215,7 +215,7 @@ func (api CronitorApi) PutMonitors(monitors map[string]*Monitor) (map[string]*Mo
 // PutRawMonitors sends raw payload to the monitors API endpoint
 // Used for bulk import from YAML/JSON files
 // contentType should be "application/json" or "application/yaml"
-func (api CronitorApi) PutRawMonitors(payload []byte, contentType string) ([]byte, error) {
+func (api MonitorioAPI) PutRawMonitors(payload []byte, contentType string) ([]byte, error) {
 	url := api.Url()
 
 	api.Logger("\nRequest:")
@@ -232,7 +232,7 @@ func (api CronitorApi) PutRawMonitors(payload []byte, contentType string) ([]byt
 	return response, nil
 }
 
-func (api CronitorApi) GetMonitors() ([]Monitor, error) {
+func (api MonitorioAPI) GetMonitors() ([]Monitor, error) {
 	url := api.Url()
 	page := 1
 	monitors := []Monitor{}
@@ -286,16 +286,16 @@ func (api CronitorApi) GetMonitors() ([]Monitor, error) {
 	return monitors, nil
 }
 
-func (api CronitorApi) GetRawResponse(url string) ([]byte, error) {
+func (api MonitorioAPI) GetRawResponse(url string) ([]byte, error) {
 	response, err, _ := api.send("GET", url, "")
 	return response, err
 }
 
-func (api CronitorApi) Url() string {
+func (api MonitorioAPI) Url() string {
 	return APIBaseURL(api.IsDev) + "/monitors"
 }
 
-func (api CronitorApi) send(method string, url string, body string) ([]byte, error, int) {
+func (api MonitorioAPI) send(method string, url string, body string) ([]byte, error, int) {
 	client := &http.Client{
 		Timeout: 120 * time.Second,
 	}
@@ -335,7 +335,7 @@ func (api CronitorApi) send(method string, url string, body string) ([]byte, err
 	return contents, nil, response.StatusCode
 }
 
-func (api CronitorApi) sendWithContentType(method string, url string, body string, contentType string) ([]byte, error, int) {
+func (api MonitorioAPI) sendWithContentType(method string, url string, body string, contentType string) ([]byte, error, int) {
 	client := &http.Client{
 		Timeout: 120 * time.Second,
 	}
@@ -394,7 +394,7 @@ func gzipLogData(logData string) *bytes.Buffer {
 func getPresignedUrl(apiKey string, postBody []byte) ([]byte, error) {
 	url := APIBaseURL(false) + "/logs/presign"
 
-	api := CronitorApi{
+	api := MonitorioAPI{
 		ApiKey:    apiKey,
 		UserAgent: "monicli",
 	}
@@ -448,7 +448,7 @@ func SendLogData(apiKey string, monitorKey string, seriesID string, outputLogs s
 	return ioutil.ReadAll(resp.Body)
 }
 
-func (api CronitorApi) Signup(name string, email string, password string) (*SignupResponse, error) {
+func (api MonitorioAPI) Signup(name string, email string, password string) (*SignupResponse, error) {
 	payload := fmt.Sprintf("fullname=%s&email=%s&password=%s",
 		url.QueryEscape(name),
 		url.QueryEscape(email),
@@ -482,7 +482,7 @@ func (api CronitorApi) Signup(name string, email string, password string) (*Sign
 
 // PauseMonitor pauses a monitor for a specified number of hours.
 // If hours is empty, the monitor is paused permanently.
-func (c *CronitorApi) PauseMonitor(code string, hours string) error {
+func (c *MonitorioAPI) PauseMonitor(code string, hours string) error {
 	url := fmt.Sprintf("%s/%s/pause", c.Url(), code)
 	if hours != "" {
 		url = fmt.Sprintf("%s/%s", url, hours)

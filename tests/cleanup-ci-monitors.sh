@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Delete the monitors that the CI test suite creates in the Cronitor account.
+# Delete the monitors that the CI test suite creates in the Monitor.io account.
 #
-# `cronitor discover` names each monitor after the machine it runs on:
+# `monicli discover` names each monitor after the machine it runs on:
 #   Linux:   "[<hostname>] <command>"
 #   Windows: "<hostname>/<scheduled task name>"
 # Hosted runner images reuse hostnames across runs, so the workflow renames
@@ -13,19 +13,20 @@
 #
 # Usage: cleanup-ci-monitors.sh [hostname]
 #   hostname       Defaults to the current machine hostname.
-#   CRONITOR_BIN   Path to the cronitor binary (default: ../cronitor).
-#   CRONITOR_API_KEY  Passed to the CLI with -k when set.
+#   MONICLI_BIN       Path to the monicli binary (default: ../monicli).
+#   MONITORIO_API_KEY Passed to the CLI with -k when set (also reads CRONITOR_API_KEY).
 #
 # Requires jq.
 set -euo pipefail
 
-CRONITOR_BIN="${CRONITOR_BIN:-$(dirname "$0")/../cronitor}"
+MONICLI_BIN="${MONICLI_BIN:-${CRONITOR_BIN:-$(dirname "$0")/../monicli}}"
 TARGET_HOST="${1:-$(hostname)}"
 MAX_ROUNDS=20
 
+api_key="${MONITORIO_API_KEY:-${CRONITOR_API_KEY:-}}"
 api_key_args=()
-if [ -n "${CRONITOR_API_KEY:-}" ]; then
-  api_key_args=(-k "$CRONITOR_API_KEY")
+if [ -n "$api_key" ]; then
+  api_key_args=(-k "$api_key")
 fi
 
 # discover shortens hostnames longer than 21 chars to "first9...last9".
@@ -36,7 +37,7 @@ fi
 
 total_deleted=0
 for _ in $(seq 1 $MAX_ROUNDS); do
-  keys=$("$CRONITOR_BIN" monitor list --search "$TARGET_HOST" --format json --page-size 100 "${api_key_args[@]}" \
+  keys=$("$MONICLI_BIN" monitor list --search "$TARGET_HOST" --format json --page-size 100 ${api_key_args[@]+"${api_key_args[@]}"} \
     | jq -r --arg p "$name_prefix" \
         '.monitors[] | select(.name | (startswith("[" + $p + "] ") or startswith($p + "/"))) | (.code // .key)' \
     | tr -d '\r')
@@ -46,7 +47,7 @@ for _ in $(seq 1 $MAX_ROUNDS); do
   fi
 
   # shellcheck disable=SC2086
-  if ! "$CRONITOR_BIN" monitor delete "${api_key_args[@]}" $keys; then
+  if ! "$MONICLI_BIN" monitor delete ${api_key_args[@]+"${api_key_args[@]}"} $keys; then
     echo "::warning::Could not delete CI monitors for host $TARGET_HOST; leaving them in place"
     exit 0
   fi

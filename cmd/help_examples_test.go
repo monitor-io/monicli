@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// exampleLineProblems reports a "cronitor ..." example line that names a
+// exampleLineProblems reports a "monicli ..." example line that names a
 // command that does not exist, a flag the named command does not have, or a
 // leftover argument on a command that still has subcommands.
 func exampleLineProblems(source, line string) []string {
@@ -206,7 +206,7 @@ func commandShorthand(cmd *cobra.Command, letter string) *pflag.Flag {
 }
 
 // exampleFlagProblems walks cmd and its subcommands and reports every
-// indented "cronitor ..." example line in Long or Example help that names a
+// indented "monicli ..." example line in Long or Example help that names a
 // command that does not exist or a --flag the named command does not have.
 func exampleFlagProblems(cmd *cobra.Command) []string {
 	var problems []string
@@ -239,7 +239,7 @@ func TestSplitExampleWords(t *testing.T) {
 			t.Errorf("word %d = %q, want %q", i, got[i], want[i])
 		}
 	}
-	placeholders, err := splitExampleWords("cronitor issue update <key> --data '{}'")
+	placeholders, err := splitExampleWords("monicli issue update <key> --data '{}'")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,27 +247,27 @@ func TestSplitExampleWords(t *testing.T) {
 		t.Fatalf("placeholder split = %#v", placeholders)
 	}
 
-	commented, err := splitExampleWords("cronitor issue list --state unresolved # not a flag")
+	commented, err := splitExampleWords("monicli issue list --state unresolved # not a flag")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(commented) != 5 || commented[4] != "unresolved" {
 		t.Fatalf("comment outside quotes = %#v", commented)
 	}
-	quotedHash, err := splitExampleWords(`cronitor issue create --data '{"name":"a # b"}'`)
+	quotedHash, err := splitExampleWords(`monicli issue create --data '{"name":"a # b"}'`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(quotedHash) != 5 || !strings.Contains(quotedHash[4], "a # b") {
 		t.Fatalf("hash inside quotes = %#v", quotedHash)
 	}
-	if _, err := splitExampleWords(`cronitor issue create --data '{"name":`); err == nil || !strings.Contains(err.Error(), "unterminated quote") {
+	if _, err := splitExampleWords(`monicli issue create --data '{"name":`); err == nil || !strings.Contains(err.Error(), "unterminated quote") {
 		t.Fatalf("unterminated quote err = %v", err)
 	}
-	if _, err := splitExampleWords(`cronitor issue list \`); err == nil || !strings.Contains(err.Error(), "backslash") {
+	if _, err := splitExampleWords(`monicli issue list \`); err == nil || !strings.Contains(err.Error(), "backslash") {
 		t.Fatalf("bare backslash err = %v", err)
 	}
-	if _, err := splitExampleWords(`cronitor issue create --data "a\nb"`); err == nil || !strings.Contains(err.Error(), "backslash") {
+	if _, err := splitExampleWords(`monicli issue create --data "a\nb"`); err == nil || !strings.Contains(err.Error(), "backslash") {
 		t.Fatalf("backslash inside double quotes err = %v", err)
 	}
 }

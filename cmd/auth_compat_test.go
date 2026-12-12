@@ -18,12 +18,12 @@ import (
 )
 
 const (
-	compatFullKey      = "cronitor_machine_full_SECRET_aabbcc"
-	compatTelemetryKey = "cronitor_telemetry_SECRET_xyz789"
-	compatPingOnlyKey  = "cronitor_ping_only_SECRET_pppp"
-	compatFlagKey      = "cronitor_flag_key_SECRET_ffff"
-	compatEnvKey       = "cronitor_env_key_SECRET_eeee"
-	compatConfigKey    = "cronitor_config_key_SECRET_cccc"
+	compatFullKey      = "monitorio_machine_full_SECRET_aabbcc"
+	compatTelemetryKey = "monitorio_telemetry_SECRET_xyz789"
+	compatPingOnlyKey  = "monitorio_ping_only_SECRET_pppp"
+	compatFlagKey      = "monitorio_flag_key_SECRET_ffff"
+	compatEnvKey       = "monitorio_env_key_SECRET_eeee"
+	compatConfigKey    = "monitorio_config_key_SECRET_cccc"
 	compatMonitorKey   = "job-compat-1"
 )
 
@@ -138,7 +138,7 @@ func withCompatTest(t *testing.T, fake *compatFake) func() {
 	oldAPIKeyFlag := apiKey
 	oldPingKeyFlag := pingApiKey
 
-	cfg := filepath.Join(t.TempDir(), "cronitor.json")
+	cfg := filepath.Join(t.TempDir(), "config.json")
 	lib.BaseURLOverride = server.URL + "/api"
 	lib.PingHostOverride = server.URL
 	verbose = false
@@ -270,7 +270,7 @@ func TestCompat_ExecCompleteAndFailPings(t *testing.T) {
 	}
 }
 
-func TestCompat_PingThroughCronitorLinkPath(t *testing.T) {
+func TestCompat_PingThroughIngestPath(t *testing.T) {
 	fake := &compatFake{}
 	withCompatTest(t, fake)
 
@@ -280,7 +280,7 @@ func TestCompat_PingThroughCronitorLinkPath(t *testing.T) {
 	wg.Wait()
 
 	if !fake.sawPathPrefix("/ping/" + compatFullKey + "/" + compatMonitorKey) {
-		t.Fatal("expected cronitor.link-style /ping/{key}/{monitor}")
+		t.Fatal("expected ingest /ping/{key}/{monitor}")
 	}
 }
 
@@ -325,7 +325,7 @@ func TestCompat_TelemetryOnlyKey(t *testing.T) {
 		t.Fatalf("account write status %d", resp.StatusCode)
 	}
 
-	api := getCronitorApi()
+	api := getMonitorioAPI()
 	_, err = api.PutRawMonitors([]byte(`{"monitors":[{"key":"x","type":"job"}]}`), "application/json")
 	if err != nil {
 		// PutRawMonitors only errors on transport; 403 still returns body.
@@ -354,8 +354,8 @@ func TestCompat_FlagEnvConfigPingKeyPrecedence(t *testing.T) {
 
 	cfgPath := configFilePath()
 	cfg := map[string]string{
-		"CRONITOR_API_KEY":      compatConfigKey,
-		"CRONITOR_PING_API_KEY": compatPingOnlyKey,
+		"MONITORIO_API_KEY":      compatConfigKey,
+		"MONITORIO_PING_API_KEY": compatPingOnlyKey,
 	}
 	raw, _ := json.Marshal(cfg)
 	if err := os.WriteFile(cfgPath, raw, 0600); err != nil {
@@ -381,7 +381,7 @@ func TestCompat_FlagEnvConfigPingKeyPrecedence(t *testing.T) {
 		t.Errorf("env layer used %q", got)
 	}
 
-	// Flag layer: --api-key is bound to CRONITOR_API_KEY. viper.Set shadows
+	// Flag layer: --api-key is bound to MONITORIO_API_KEY. viper.Set shadows
 	// flags inside tests, so we apply the same value the flag would set.
 	if f := RootCmd.PersistentFlags().Lookup("api-key"); f == nil {
 		t.Fatal("missing --api-key flag")

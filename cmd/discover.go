@@ -34,7 +34,7 @@ func getJobLabel() string {
 }
 
 type ExistingMonitors struct {
-	Loaded      bool // Monitors is the full list from Cronitor
+	Loaded      bool // Monitors is the full list from Monitor.io
 	Monitors    []lib.Monitor
 	Names       []string
 	CurrentKey  string
@@ -43,7 +43,7 @@ type ExistingMonitors struct {
 
 // matches reports whether m is the monitor for a line. A line's code is the
 // monitor's generated code, or its key when the line was written by hand
-// (CRONITOR=prune-events). A line without a code matches by its hash key.
+// (MONITORIO=prune-events). A line without a code matches by its hash key.
 func monitorMatches(m lib.Monitor, key, code string) bool {
 	if code != "" {
 		return m.Attributes.Code == code || m.Attributes.Key == code
@@ -112,7 +112,7 @@ var existingMonitors = ExistingMonitors{}
 var processingMultipleCrontabs = false
 var userAbortedSync = false // Set to true when user presses Ctrl+D to abort sync entirely
 
-// stdoutIsCrontab is true while `cronitor sync --auto` handles one crontab
+// stdoutIsCrontab is true while `monicli sync --auto` handles one crontab
 // file and will print it on stdout. Verbose logs go to stderr so the pipe
 // cannot install log text or a partial crontab.
 var stdoutIsCrontab bool
@@ -360,7 +360,7 @@ On Unix, new jobs use a SHELL shim (MONITORIO=<key>; CRONITOR=<key> is also read
 		printSuccessText(fmt.Sprintf("Scanning for %ss...", getJobLabel()), false)
 
 		// Fetch list of existing monitor names for easy unique name validation and prompt prefill later on
-		monitors, err := getCronitorApi().GetMonitors()
+		monitors, err := getMonitorioAPI().GetMonitors()
 		existingMonitors.Monitors = monitors
 		existingMonitors.Loaded = err == nil
 		if err != nil {
@@ -432,8 +432,8 @@ On Unix, new jobs use a SHELL shim (MONITORIO=<key>; CRONITOR=<key> is also read
 			if importedCrontabs > 0 {
 				msg := "Reminder: This is a DRY-RUN. Integration is not complete."
 				next := "To complete integration, run:"
-				// Same command without --dry-run. That is `cronitor sync`
-				// after an interactive dry run, or `cronitor sync --auto`
+				// Same command without --dry-run. That is `monicli sync`
+				// after an interactive dry run, or `monicli sync --auto`
 				// when --auto was already set. --auto --silent is neither:
 				// --auto would monitor every new job, and with --silent it
 				// also skips printing the crontab.
@@ -540,7 +540,7 @@ func importMonitorsFromFile(filePath string) {
 	// Send to the API with the appropriate content type
 	printDoneText("Sending to Monitor.io...", false)
 
-	response, err := getCronitorApi().PutRawMonitors(data, contentType)
+	response, err := getMonitorioAPI().PutRawMonitors(data, contentType)
 	if err != nil {
 		fatal(fmt.Sprintf("API error: %s", err.Error()), 1)
 	}
@@ -633,7 +633,7 @@ func configureShellShim(crontab *lib.Crontab, planning bool) error {
 	if dryRun || planning {
 		return nil
 	}
-	if _, err := lib.InstallShimWrapper(path, cronitorExecutable()); err != nil {
+	if _, err := lib.InstallShimWrapper(path, monicliExecutable()); err != nil {
 		return fmt.Errorf("cannot install shell shim at %s: %w", path, err)
 	}
 	return nil
@@ -648,7 +648,7 @@ func syncFlagsBlockShim() bool {
 	return noStdoutPassthru || viper.GetString(varEnv) != ""
 }
 
-func cronitorExecutable() string {
+func monicliExecutable() string {
 	return invokedExecutable(os.Args[0], exec.LookPath, os.Getwd)
 }
 
@@ -887,7 +887,7 @@ const (
 	actionNew       syncAction = iota // create a monitor: send line.Mon
 	actionUpdate                      // send only the changed fields of a monitor
 	actionUnchanged                   // the monitor is up to date: send nothing
-	actionMissing                     // the line has a key but Cronitor has no monitor for it
+	actionMissing                     // the line has a key but Monitor.io has no monitor for it
 	actionSkip                        // the user skipped the line
 	actionIgnore                      // the user skipped the line for good
 )
@@ -898,7 +898,7 @@ type plannedLine struct {
 	action  syncAction
 	payload *lib.Monitor // what to send for actionNew and actionUpdate
 	// commentUpdated is set when the "# Name:" comment was changed to the
-	// monitor's name in Cronitor.
+	// monitor's name in Monitor.io.
 	commentUpdated bool
 	label          string   // the job's name, for the summary
 	changes        []string // what actionUpdate changes, for the summary
@@ -920,7 +920,7 @@ type promptChoice int
 const (
 	choiceMonitor promptChoice = iota
 	choiceSkip
-	choiceIgnore // skip and write "# cronitor: ignore" so sync never asks again
+	choiceIgnore // skip and write "# monicli: ignore" so sync never asks again
 	choiceQuit
 )
 
@@ -1033,7 +1033,7 @@ func planCrontab(crontab *lib.Crontab) *crontabPlan {
 			continue
 		}
 
-		// Automatically skip jobs marked with "# cronitor: ignore"
+		// Automatically skip jobs marked with "# monicli: ignore" (or legacy "# cronitor: ignore")
 		if line.Ignored {
 			continue
 		}
@@ -1056,7 +1056,7 @@ func planCrontab(crontab *lib.Crontab) *crontabPlan {
 			continue
 		}
 
-		// The name to show: the monitor's name in Cronitor, then the
+		// The name to show: the monitor's name in Monitor.io, then the
 		// "# Name:" comment, then a generated name.
 		currentName := line.Name
 		if found && existing.Name != "" {
@@ -1093,7 +1093,7 @@ func planCrontab(crontab *lib.Crontab) *crontabPlan {
 
 		if monitored {
 			applyNoStdout(line)
-			// The name in Cronitor wins. Keep an existing "# Name:" comment
+			// The name in Monitor.io wins. Keep an existing "# Name:" comment
 			// in step with it; do not add one.
 			commentUpdated := false
 			if found && existing.Name != "" && line.Name != "" && line.Name != existing.Name {
@@ -1150,7 +1150,7 @@ func planCrontab(crontab *lib.Crontab) *crontabPlan {
 }
 
 // planUpdate compares a monitored line with its monitor and returns only the
-// fields that changed. Tags, alert lists and notes set in Cronitor are kept.
+// fields that changed. Tags, alert lists and notes set in Monitor.io are kept.
 // When the monitor list could not be loaded (found is false), the schedule is
 // sent because sync cannot compare it.
 func planUpdate(line *lib.Line, key string, existing lib.Monitor, found bool, currentName, name string) plannedLine {
@@ -1209,7 +1209,7 @@ func sameSchedule(schedules *[]string, expression string) bool {
 	return schedules != nil && len(*schedules) == 1 && (*schedules)[0] == expression
 }
 
-// notifyList is the alert list to send, or nil to leave it to Cronitor: the
+// notifyList is the alert list to send, or nil to leave it to Monitor.io: the
 // default list for a new monitor, the current list for an existing one.
 func notifyList() []string {
 	if notificationList == "" {
@@ -1228,7 +1228,7 @@ func syncWarning(message string) {
 	printWarningText(message, true)
 }
 
-// applyPlan sends the planned monitors to Cronitor and writes the crontab.
+// applyPlan sends the planned monitors to Monitor.io and writes the crontab.
 func applyPlan(plan *crontabPlan) bool {
 	crontab := plan.crontab
 	monitors := map[string]*lib.Monitor{}
@@ -1240,10 +1240,10 @@ func applyPlan(plan *crontabPlan) bool {
 
 	if len(monitors) > 0 {
 		printDoneText("Sending to Monitor.io", true)
-		sent, err := getCronitorApi().PutMonitors(monitors)
+		sent, err := getMonitorioAPI().PutMonitors(monitors)
 		if err != nil {
 			// os.Exit here skips finishSync's deferred print, so
-			// `cronitor sync --auto file | crontab -` installs an empty
+			// `monicli sync --auto file | crontab -` installs an empty
 			// crontab. Same as a shim or save failure: stdout gets the
 			// original crontab (not the planned rewrite) and the process
 			// exits 1.
@@ -1495,7 +1495,7 @@ type nameInputModel struct {
 	exited      bool // True if the user quit (q, esc, ctrl+c or ctrl+d)
 	ignore      bool // True if the user chose to skip the job for good
 	// windows keeps the old keys for the Windows task flow, which has no save
-	// prompt and cannot write "# cronitor: ignore": q, esc and ctrl+c skip one
+	// prompt and cannot write "# monicli: ignore": q, esc and ctrl+c skip one
 	// task, ctrl+d stops.
 	windows bool
 	state   string // "choosing" or "naming"
