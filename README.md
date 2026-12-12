@@ -1,6 +1,8 @@
 # Monicli
 [![Tests](https://github.com/monitor-io/monicli/actions/workflows/tests.yml/badge.svg)](https://github.com/monitor-io/monicli/actions/workflows/tests.yml)
 
+> Successor to [`cronitorio/cronitor-cli`](https://github.com/cronitorio/cronitor-cli).
+
 **Command line tools for Monitor.io**
 
 Monicli is the official command-line client for [Monitor.io](https://monitor.io). Use it on your workstation or deploy it to servers to:
