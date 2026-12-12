@@ -1,0 +1,68 @@
+name: "Monicli Tests"
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows-tests:
+    name: Run Windows tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: '${{ github.workspace }}/go.mod'
+
+      - name: Build binary
+        shell: bash
+        run: go build -o monicli.exe main.go
+
+      - name: Run Go tests
+        shell: bash
+        run: go test -count=1 ./...
+
+  linux-tests:
+    name: Run Linux tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: '${{ github.workspace }}/go.mod'
+
+      - name: Setup BATS
+        uses: mig4/setup-bats@v1
+        with:
+          bats-version: 1.7.0
+
+      - name: Build binary
+        run: go build -o monicli main.go
+
+      - name: Run Go tests
+        run: go test -count=1 ./...
+
+      - name: Test release scripts
+        run: bats .github/scripts
+
+  go-stable:
+    name: Run stable Go tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          check-latest: true
+
+      - name: Build binary
+        run: go build -o monicli main.go
+
+      - name: Run Go tests
+        run: go test -count=1 ./...

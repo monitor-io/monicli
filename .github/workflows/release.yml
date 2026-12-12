@@ -1,0 +1,167 @@
+name: "Monicli Release"
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-binaries:
+    name: Create build assets
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      matrix:
+        goos: [linux, windows, darwin, freebsd]
+        goarch: [amd64, arm, arm64]
+        exclude:
+          - goarch: arm
+            goos: darwin
+          - goarch: arm
+            goos: windows
+          - goarch: arm64
+            goos: windows
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Go Release Binaries
+        uses: wangyoucao577/go-release-action@v1.53
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          goos: ${{ matrix.goos }}
+          goarch: ${{ matrix.goarch }}
+          asset_name: monicli_${{ matrix.goos }}_${{ matrix.goarch }}
+          goversion: '${{ github.workspace }}/go.mod'
+          binary_name: monicli
+          sha256sum: true
+          overwrite: true
+          upload: false
+          pre_command: export CGO_ENABLED=0
+
+      - name: Generate checksums
+        env:
+          ASSET_PREFIX: monicli_${{ matrix.goos }}_${{ matrix.goarch }}
+          TARGET_OS: ${{ matrix.goos }}
+        run: |
+          extension=tar.gz
+          if [ "$TARGET_OS" = windows ]; then extension=zip; fi
+          archive="$ASSET_PREFIX.$extension"
+          test -s "$archive"
+          sha256sum "$archive" | cut -d ' ' -f 1 > "$archive.sha256"
+          md5sum "$archive" | cut -d ' ' -f 1 > "$archive.md5"
+
+      - name: Stage release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.goos == 'windows' && 'unsigned' || 'release' }}-monicli_${{ matrix.goos }}_${{ matrix.goarch }}
+          path: monicli_${{ matrix.goos }}_${{ matrix.goarch }}.*
+          if-no-files-found: error
+
+  sign-windows:
+    name: Sign Windows binary
+    runs-on: ubuntu-latest
+    needs: [build-binaries]
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-monicli_windows_amd64
+          path: staged
+
+      - name: Verify staged checksum
+        working-directory: staged
+        run: printf '%s  %s\n' "$(cat monicli_windows_amd64.zip.sha256)" monicli_windows_amd64.zip | sha256sum --check --strict
+
+      - name: Warn that the Windows binary is unsigned
+        if: vars.WINDOWS_SIGNING != 'enabled'
+        run: echo "::warning title=Unsigned Windows binary::WINDOWS_SIGNING is not 'enabled'. monicli.exe is published without a signature."
+
+      - name: Azure login
+        if: vars.WINDOWS_SIGNING == 'enabled'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign monicli.exe
+        if: vars.WINDOWS_SIGNING == 'enabled'
+        env:
+          SIGN_STORETYPE: TRUSTEDSIGNING
+          SIGN_KEYSTORE: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          SIGN_ALIAS: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}/${{ vars.TRUSTED_SIGNING_PROFILE }}
+          SIGN_TSAURL: http://timestamp.acs.microsoft.com
+        run: |
+          SIGN_STOREPASS="$(az account get-access-token --resource https://codesigning.azure.net --query accessToken --output tsv)"
+          echo "::add-mask::$SIGN_STOREPASS"
+          export SIGN_STOREPASS
+          .github/scripts/sign-windows-zip.sh staged/monicli_windows_amd64.zip
+
+      - name: Stage release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-monicli_windows_amd64
+          path: staged/monicli_windows_amd64.*
+          if-no-files-found: error
+
+  publish:
+    name: Publish complete release
+    runs-on: ubuntu-latest
+    needs: [build-binaries, sign-windows]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify complete asset set and checksums
+        working-directory: release-assets
+        run: |
+          for target in monicli_linux_amd64 monicli_linux_arm monicli_linux_arm64 \
+            monicli_darwin_amd64 monicli_darwin_arm64 \
+            monicli_freebsd_amd64 monicli_freebsd_arm monicli_freebsd_arm64 \
+            monicli_windows_amd64; do
+            extension=tar.gz
+            case "$target" in *windows_amd64) extension=zip ;; esac
+            archive="$target.$extension"
+            test -s "$archive"
+            test -s "$archive.sha256"
+            test -s "$archive.md5"
+            printf '%s  %s\n' "$(cat "$archive.sha256")" "$archive" | sha256sum --check --strict
+            printf '%s  %s\n' "$(cat "$archive.md5")" "$archive" | md5sum --check --strict
+          done
+      - name: Upload to draft, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != true ]; then
+              echo "Refusing to overwrite an already published release."
+              exit 1
+            fi
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Release $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest
