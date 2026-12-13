@@ -192,6 +192,7 @@ monicli group resume <key>                             # Resume all monitors
 monicli site list
 monicli site get my-site --with-snippet
 monicli site query --site my-site --type aggregation --metric session_count
+monicli site query --site my-site --type funnel --step 'pageview:/app/' --step 'event:dashboard_opted_in'
 monicli site explain my-site --metric session_count --time 24h
 monicli site explain my-site --metric session_count --time 24h --format table
 monicli site exclude list my-site
@@ -241,7 +242,7 @@ monicli apikey delete <key>                                   # Asks first; --ye
 
 | Flag | Description |
 |------|-------------|
-| `--format json\|table` | Output format (default: `table` for list, `json` for get, `site query`, and `site explain`). `monitor` also accepts `yaml` |
+| `--format json\|table` | Output format (default: `table` for list and funnel queries, `json` for get, other `site query` kinds, and `site explain`). `monitor` also accepts `yaml` |
 | `-o, --output <file>` | Write output to a file |
 | `--page <n>` | Page number for paginated results |
 | `-d, --data <json>` | JSON data for create/update |
