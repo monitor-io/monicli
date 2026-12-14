@@ -242,6 +242,11 @@ func TestParseFunnelStep_WhereClause(t *testing.T) {
 		wantErr string
 	}{
 		{
+			name:    "where clause after label",
+			raw:     "event:x as Big where value>=100",
+			wantErr: "put the where clause before",
+		},
+		{
 			name: "event with where gte",
 			raw:  "event:checkout_completed where value>=100",
 			want: funnelStep{
@@ -676,6 +681,17 @@ func TestFormatFunnelLabel_ValueFilter(t *testing.T) {
 	})
 	if got != "checkout_completed (value gte 100)" {
 		t.Errorf("formatFunnelLabel = %q, want %q", got, "checkout_completed (value gte 100)")
+	}
+}
+
+func TestFormatFunnelLabel_NumericValueFilter(t *testing.T) {
+	var row map[string]interface{}
+	body := "{\"event_name\":\"checkout_completed\",\"filters\":[{\"dimension\":\"value\",\"operator\":\"gte\",\"value\":100}]}"
+	if err := json.Unmarshal([]byte(body), &row); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := formatFunnelLabel(row), "checkout_completed (value gte 100)"; got != want {
+		t.Errorf("formatFunnelLabel = %q, want %q", got, want)
 	}
 }
 

@@ -372,6 +372,7 @@ Funnel steps:
     event:signup_completed        Custom event by name (colons allowed), no filters
   Append " where value<op><int>" (before any " as <label>") to filter a step by numeric event value
   (=, >, >=, <, <=; spaces around the operator are allowed), e.g. 'event:checkout_completed where value>=100 as Large order'.
+  The first " where " starts that clause, so event names and paths containing " where " cannot be used here.
   Append " as <label>" to label a step, e.g. 'pageview:/app/ as Opened app'. The first " as " starts the label, so event names containing " as " cannot be used here.
   --window sets the conversion window as a duration (30m, 1h, 24h, 90s) or whole seconds
   between 60 and 86400 (omitted by default; server defaults to 24h).

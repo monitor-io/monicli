@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -79,6 +80,8 @@ func buildFunnelSteps(rawSteps []string) ([]funnelStep, error) {
 	return steps, nil
 }
 
+var labelWhereClauseRe = regexp.MustCompile("(^|\\s)where\\s+value\\s*[<>=]")
+
 func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
 	specAndWhere, label, hasLabel := strings.Cut(raw, " as ")
 	if hasLabel {
@@ -89,6 +92,9 @@ func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
 		if utf8.RuneCountInString(label) > funnelMaxLabelLen {
 			return funnelStep{}, fmt.Errorf("step %d (%q): label exceeds %d characters", stepNum, raw, funnelMaxLabelLen)
 		}
+	}
+	if hasLabel && labelWhereClauseRe.MatchString(label) {
+		return funnelStep{}, fmt.Errorf("step %d (%q): put the where clause before the \" as <label>\" part", stepNum, raw)
 	}
 
 	spec, whereClause, hasWhere := strings.Cut(specAndWhere, " where ")
