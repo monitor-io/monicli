@@ -242,6 +242,15 @@ func TestParseFunnelStep_WhereClause(t *testing.T) {
 		wantErr string
 	}{
 		{
+			name: "label that repeats the where clause text",
+			raw:  "event:x where value>=100 as Orders where value>=100",
+			want: funnelStep{
+				EventName: "x",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "gte", Value: "100"}},
+				Label:     "Orders where value>=100",
+			},
+		},
+		{
 			name:    "where clause after label",
 			raw:     "event:x as Big where value>=100",
 			wantErr: "put the where clause before",

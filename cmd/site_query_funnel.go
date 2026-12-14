@@ -93,9 +93,6 @@ func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
 			return funnelStep{}, fmt.Errorf("step %d (%q): label exceeds %d characters", stepNum, raw, funnelMaxLabelLen)
 		}
 	}
-	if hasLabel && labelWhereClauseRe.MatchString(label) {
-		return funnelStep{}, fmt.Errorf("step %d (%q): put the where clause before the \" as <label>\" part", stepNum, raw)
-	}
 
 	spec, whereClause, hasWhere := strings.Cut(specAndWhere, " where ")
 	if !hasWhere {
@@ -107,6 +104,9 @@ func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
 		}
 	}
 	spec = strings.TrimSpace(spec)
+	if hasLabel && !hasWhere && labelWhereClauseRe.MatchString(label) {
+		return funnelStep{}, fmt.Errorf("step %d (%q): put the where clause before the \" as <label>\" part", stepNum, raw)
+	}
 
 	var step funnelStep
 	switch {
