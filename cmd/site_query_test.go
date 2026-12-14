@@ -29,6 +29,9 @@ var wantSiteQueryBodies = map[string]string{
 	"monicli site query --site my-site --type error_groups --metric message,error_type,error_count,last_seen --time 24h":                                                       `{"aggregate":["message","error_type","error_count","last_seen"],"kind":"error_groups","site":"my-site","time":"24h"}`,
 	"monicli site query --site my-site --type funnel --step 'pageview:/app/' --step 'event:dashboard_opted_in'":                                                                `{"kind":"funnel","site":"my-site","steps":[{"event_name":"Pageview","filters":[{"dimension":"path","operator":"eq","value":"/app/"}]},{"event_name":"dashboard_opted_in"}],"time":"24h"}`,
 	"monicli site query --site my-site --type funnel --time 7d --window 30m --step 'pageview:/pricing* as Viewed pricing' --step 'event:signup_completed as Signed up' --json": `{"kind":"funnel","site":"my-site","steps":[{"event_name":"Pageview","filters":[{"dimension":"path","operator":"startsWith","value":"/pricing"}],"label":"Viewed pricing"},{"event_name":"signup_completed","label":"Signed up"}],"time":"7d","window_seconds":1800}`,
+	"monicli site query --site my-site --type breakdown --metric session_count,value_sum,value_avg --group-by event_name --order-by -value_sum":                                `{"aggregate":["session_count","value_sum","value_avg"],"group_by":"event_name","kind":"breakdown","order_by":["-value_sum"],"site":"my-site","time":"24h"}`,
+	`monicli site query --site my-site --type aggregation --metric value_sum,value_p90 --filter "event_name:eq:checkout_completed,value:gte:100"`:                              `{"aggregate":["value_sum","value_p90"],"filters":[{"dimension":"event_name","operator":"eq","value":"checkout_completed"},{"dimension":"value","operator":"gte","value":"100"}],"kind":"aggregation","site":"my-site","time":"24h"}`,
+	"monicli site query --site my-site --type funnel --step 'pageview:/cart' --step 'event:checkout_completed where value>=100 as Large order'":                                `{"kind":"funnel","site":"my-site","steps":[{"event_name":"Pageview","filters":[{"dimension":"path","operator":"eq","value":"/cart"}]},{"event_name":"checkout_completed","filters":[{"dimension":"value","operator":"gte","value":"100"}],"label":"Large order"}],"time":"24h"}`,
 }
 
 func resetSiteQueryState() {
@@ -595,5 +598,154 @@ func TestRenderQueryTable_ErrorGroupsKeyOnly(t *testing.T) {
 	}
 	if strings.Contains(out, "MESSAGE") || strings.Contains(out, "COUNT") {
 		t.Errorf("key-only rows rendered aggregate columns\n%s", out)
+	}
+}
+
+func TestSiteQuery_ValueFilterParsing(t *testing.T) {
+	tests := []struct {
+		name    string
+		filter  string
+		want    []map[string]string
+		wantErr string
+	}{
+		{
+			name:   "value gte positive",
+			filter: "value:gte:10",
+			want:   []map[string]string{{"dimension": "value", "operator": "gte", "value": "10"}},
+		},
+		{
+			name:   "value eq negative",
+			filter: "value:eq:-12",
+			want:   []map[string]string{{"dimension": "value", "operator": "eq", "value": "-12"}},
+		},
+		{
+			name:   "value lt max int64",
+			filter: "value:lt:9223372036854775807",
+			want:   []map[string]string{{"dimension": "value", "operator": "lt", "value": "9223372036854775807"}},
+		},
+		{
+			name:   "value lte min int64",
+			filter: "value:lte:-9223372036854775808",
+			want:   []map[string]string{{"dimension": "value", "operator": "lte", "value": "-9223372036854775808"}},
+		},
+		{
+			name:   "non-value dimension with ne unchanged",
+			filter: "device_type:ne:bot",
+			want:   []map[string]string{{"dimension": "device_type", "operator": "ne", "value": "bot"}},
+		},
+		{
+			name:    "value ne rejected",
+			filter:  "value:ne:1",
+			wantErr: "operator",
+		},
+		{
+			name:    "value contains rejected",
+			filter:  "value:contains:1",
+			wantErr: "operator",
+		},
+		{
+			name:    "value float rejected",
+			filter:  "value:gt:1.5",
+			wantErr: "integer",
+		},
+		{
+			name:    "value text rejected",
+			filter:  "value:gt:abc",
+			wantErr: "integer",
+		},
+		{
+			name:    "value leading plus rejected",
+			filter:  "value:gt:+5",
+			wantErr: "integer",
+		},
+		{
+			name:    "value overflow int64 rejected",
+			filter:  "value:gt:9223372036854775808",
+			wantErr: "64-bit",
+		},
+		{
+			name:    "value empty rejected",
+			filter:  "value:gt:",
+			wantErr: "integer",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseFilters(tc.filter)
+			if tc.wantErr != "" {
+				if err == nil {
+					t.Fatalf("parseFilters(%q) = %+v, want error containing %q", tc.filter, got, tc.wantErr)
+				}
+				if !strings.Contains(err.Error(), tc.wantErr) {
+					t.Errorf("error = %q, want substring %q", err.Error(), tc.wantErr)
+				}
+				if !strings.Contains(err.Error(), tc.filter) {
+					t.Errorf("error = %q, should name offending filter %q", err.Error(), tc.filter)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parseFilters(%q) unexpected error: %v", tc.filter, err)
+			}
+			gb, _ := json.Marshal(got)
+			wb, _ := json.Marshal(tc.want)
+			if string(gb) != string(wb) {
+				t.Errorf("parseFilters(%q) = %s, want %s", tc.filter, gb, wb)
+			}
+		})
+	}
+}
+
+func TestSiteQuery_RejectsGroupByValue(t *testing.T) {
+	_, err := buildSiteQueryPayload(siteQueryInput{
+		Site:    "my-site",
+		Kind:    "breakdown",
+		Metrics: "session_count",
+		GroupBy: "value",
+		Time:    "24h",
+	})
+	if err == nil {
+		t.Fatal("expected error for --group-by value, got nil")
+	}
+	for _, want := range []string{"--group-by value", "--metric value_sum", "--group-by event_name"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q missing %q", err.Error(), want)
+		}
+	}
+}
+
+func TestRenderQueryTable_BreakdownEventValues(t *testing.T) {
+	resetSiteQueryState()
+	t.Cleanup(resetSiteQueryState)
+
+	body := []byte(`{"data":[
+		{"event_name":"checkout_completed","value_sum":1250,"value_avg":250.5,"value_p50":200,"value_p90":500},
+		{"event_name":"signup","value_sum":0,"value_avg":null,"value_p50":null,"value_p90":null}
+	]}`)
+	out := testutil.CaptureStdout(func() {
+		renderQueryTable(body, "breakdown", []string{"value_sum", "value_avg", "value_p50", "value_p90"}, "event_name")
+	})
+
+	eventCol := strings.Index(out, "EVENT_NAME")
+	sumCol := strings.Index(out, "VALUE_SUM")
+	avgCol := strings.Index(out, "VALUE_AVG")
+	p50Col := strings.Index(out, "VALUE_P50")
+	p90Col := strings.Index(out, "VALUE_P90")
+	if eventCol < 0 || sumCol < 0 || avgCol < 0 || p50Col < 0 || p90Col < 0 ||
+		!(eventCol < sumCol && sumCol < avgCol && avgCol < p50Col && p50Col < p90Col) {
+		t.Fatalf("expected EVENT_NAME then value aggregate columns in order\n%s", out)
+	}
+	for _, want := range []string{"checkout_completed", "1250", "250.5", "200", "500", "signup"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("table missing %q\n%s", want, out)
+		}
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) < 3 {
+		t.Fatalf("expected header + 2 rows, got:\n%s", out)
+	}
+	if strings.Count(lines[2], "-") < 3 {
+		t.Errorf("expected '-' for null value_avg/value_p50/value_p90 on signup row: %q", lines[2])
 	}
 }

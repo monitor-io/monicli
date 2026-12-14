@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -369,6 +370,8 @@ Funnel steps:
     pageview:/app/*               Pageview where path starts with /app/ (startsWith)
     pageview:*/settings*          Pageview where path contains /settings (contains)
     event:signup_completed        Custom event by name (colons allowed), no filters
+  Append " where value<op><int>" (before any " as <label>") to filter a step by numeric event value
+  (=, >, >=, <, <=; spaces around the operator are allowed), e.g. 'event:checkout_completed where value>=100 as Large order'.
   Append " as <label>" to label a step, e.g. 'pageview:/app/ as Opened app'. The first " as " starts the label, so event names containing " as " cannot be used here.
   --window sets the conversion window as a duration (30m, 1h, 24h, 90s) or whole seconds
   between 60 and 86400 (omitted by default; server defaults to 24h).
@@ -379,9 +382,19 @@ valid on the API today include session_count, pageview_count, and
 web_vital_lcp_p50. Short names such as lcp_p50 are not server fields.
 The CLI forwards any aggregate you pass; it does not keep its own enum.
 
+Event values:
+  Aggregates: value_sum, value_avg, value_p50, value_p90 (valid in aggregation,
+  breakdown with --group-by event_name, and timeseries; usable in --order-by).
+  Missing values are stored as 0, so value_avg, value_p50, and value_p90 are
+  computed over non-zero values (negative values are kept).
+  Filter by value with --filter "value:gte:100" (signed 64-bit integer) or in
+  funnel steps with " where value>=100". "value" is not a group_by dimension;
+  use --metric value_sum with --group-by event_name instead.
+
 group_by / filter dimensions include country_code, path, browser, and
 device_type. Pass exactly one --group-by value.
-Filter operators: eq, ne, gt, gte, lt, lte, startsWith, endsWith, contains.
+Filter operators: eq, ne, gt, gte, lt, lte, startsWith, endsWith, contains
+(value filters accept only eq, gt, gte, lt, lte with an integer).
 
 Time ranges: 1h, 24h, today, 3d, 7d, 14d, 30d, 180d, 4w, mtd, 3m, 6m, 12m, 24m, ytd, custom
   custom also requires --start and --end (ISO 8601). Timezone is IANA; the server defaults to UTC.
@@ -401,7 +414,10 @@ Examples:
   monicli site query --site my-site --type breakdown --metric web_vital_lcp_p50 --group-by browser --filter "device_type:eq:desktop"
   monicli site query --site my-site --type error_groups --metric message,error_type,error_count,last_seen --time 24h
   monicli site query --site my-site --type funnel --step 'pageview:/app/' --step 'event:dashboard_opted_in'
-  monicli site query --site my-site --type funnel --time 7d --window 30m --step 'pageview:/pricing* as Viewed pricing' --step 'event:signup_completed as Signed up' --json`,
+  monicli site query --site my-site --type funnel --time 7d --window 30m --step 'pageview:/pricing* as Viewed pricing' --step 'event:signup_completed as Signed up' --json
+  monicli site query --site my-site --type breakdown --metric session_count,value_sum,value_avg --group-by event_name --order-by -value_sum
+  monicli site query --site my-site --type aggregation --metric value_sum,value_p90 --filter "event_name:eq:checkout_completed,value:gte:100"
+  monicli site query --site my-site --type funnel --step 'pageview:/cart' --step 'event:checkout_completed where value>=100 as Large order'`,
 	Run: func(cmd *cobra.Command, args []string) {
 		kind, err := siteQueryKindFromFlags(cmd)
 		if err != nil {
@@ -856,7 +872,29 @@ func singleSiteGroupBy(raw string) (string, error) {
 	if len(parts) == 0 {
 		return "", nil
 	}
+	if parts[0] == "value" {
+		return "", fmt.Errorf("--group-by value is not supported; use --metric value_sum with --group-by event_name instead")
+	}
 	return parts[0], nil
+}
+
+var int64ValueRe = regexp.MustCompile(`^-?[0-9]+$`)
+
+// validateValueFilter checks that op is one of eq, gt, gte, lt, lte and val is
+// a signed 64-bit integer string (matching ^-?[0-9]+$, so "+5" is rejected).
+func validateValueFilter(op, val string) error {
+	switch op {
+	case "eq", "gt", "gte", "lt", "lte":
+	default:
+		return fmt.Errorf("value filter operator %q is not supported; use eq, gt, gte, lt, or lte", op)
+	}
+	if !int64ValueRe.MatchString(val) {
+		return fmt.Errorf("value filter requires an integer, got %q", val)
+	}
+	if _, err := strconv.ParseInt(val, 10, 64); err != nil {
+		return fmt.Errorf("value filter %q is out of signed 64-bit integer range", val)
+	}
+	return nil
 }
 
 // parseFilters parses filter strings in format "dimension:operator:value"
@@ -868,10 +906,18 @@ func parseFilters(filterStr string) ([]map[string]string, error) {
 		if len(parts) != 3 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
 			return nil, fmt.Errorf("invalid --filter %q; expected dimension:operator:value", f)
 		}
+		dim := strings.TrimSpace(parts[0])
+		op := strings.TrimSpace(parts[1])
+		val := parts[2]
+		if dim == "value" {
+			if err := validateValueFilter(op, val); err != nil {
+				return nil, fmt.Errorf("invalid --filter %q: %w", f, err)
+			}
+		}
 		filters = append(filters, map[string]string{
-			"dimension": strings.TrimSpace(parts[0]),
-			"operator":  strings.TrimSpace(parts[1]),
-			"value":     parts[2],
+			"dimension": dim,
+			"operator":  op,
+			"value":     val,
 		})
 	}
 	return filters, nil
