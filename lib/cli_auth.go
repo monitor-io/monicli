@@ -10,13 +10,9 @@ import (
 )
 
 // Public WorkOS Connect application defaults.
-// DefaultWorkOSAuthKitURL currently points to https://auth.cronitor.io because
-// the production WorkOS AuthKit custom domain and backend JWT issuer check
-// still use auth.cronitor.io; switch to https://auth.monitor.io once DNS and
-// WorkOS AuthKit cut over.
 const (
 	DefaultWorkOSClientID   = "client_01M2S35Z13KFG88QDXA7W8A41K"
-	DefaultWorkOSAuthKitURL = "https://auth.cronitor.io"
+	DefaultWorkOSAuthKitURL = "https://auth.monitor.io"
 
 	envWorkOSClientID         = "MONITORIO_WORKOS_CLIENT_ID"
 	legacyEnvWorkOSClientID   = "CRONITOR_WORKOS_CLIENT_ID"
