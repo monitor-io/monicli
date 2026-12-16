@@ -20,6 +20,8 @@ var (
 	siteExcludeNoHistory bool
 	siteExcludeDisabled  bool
 	siteExcludeDryRun    bool
+	siteExcludeStart     string
+	siteExcludeEnd       string
 )
 
 var siteExcludeCmd = &cobra.Command{
@@ -35,6 +37,8 @@ Examples:
   monicli site exclude list my-site
   monicli site exclude add my-site --dimension browser --value meta-webindexer --dry-run
   monicli site exclude add my-site --dimension path --operator startsWith --value /admin --reason "Internal traffic"
+  monicli site exclude pause my-site rule_abc123
+  monicli site exclude enable my-site rule_abc123
   monicli site exclude remove my-site rule_abc123`,
 	Run: func(cmd *cobra.Command, args []string) {
 		cmd.Help()
@@ -151,6 +155,7 @@ Operators:  eq (default), startsWith (path only).
 
 Examples:
   monicli site exclude add my-site --dimension browser --value meta-webindexer --dry-run
+  monicli site exclude add my-site --dimension network_group --value f4a9c2e81b307d65 --dry-run --start 2026-08-01T00:00:00Z --end 2026-09-01T23:59:59Z
   monicli site exclude add my-site --dimension browser --value meta-webindexer --reason "Crawler spike"
   monicli site exclude add my-site --dimension path --operator startsWith --value /admin --no-history
   monicli site exclude add my-site --dimension ip --value 203.0.113.0/24 --disabled`,
@@ -167,6 +172,8 @@ Examples:
 			NoHistory: siteExcludeNoHistory,
 			Disabled:  siteExcludeDisabled,
 			DryRun:    siteExcludeDryRun,
+			Start:     siteExcludeStart,
+			End:       siteExcludeEnd,
 		})
 		if err != nil {
 			Error(err.Error())
@@ -210,6 +217,71 @@ Examples:
 	},
 }
 
+var siteExcludePauseCmd = &cobra.Command{
+	Use:   "pause <site> <rule-key>",
+	Short: "Pause an exclude rule on a site",
+	Long: `Pause an exclude rule without deleting it, restoring any hidden historical data until re-enabled.
+
+Examples:
+  monicli site exclude pause my-site rule_abc123`,
+	Args: cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		runSiteExcludeToggle(args[0], args[1], false)
+	},
+}
+
+var siteExcludeEnableCmd = &cobra.Command{
+	Use:   "enable <site> <rule-key>",
+	Short: "Enable a paused exclude rule on a site",
+	Long: `Re-enable a paused exclude rule on a RUM site.
+
+Examples:
+  monicli site exclude enable my-site rule_abc123`,
+	Args: cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		runSiteExcludeToggle(args[0], args[1], true)
+	},
+}
+
+func runSiteExcludeToggle(siteKey, ruleKey string, enabled bool) {
+	action := "enable"
+	pastTense := "enabled"
+	if !enabled {
+		action = "pause"
+		pastTense = "paused"
+	}
+
+	body, err := json.Marshal(map[string]bool{"enabled": enabled})
+	if err != nil {
+		Error(fmt.Sprintf("Failed to encode exclude rule update: %s", err))
+		os.Exit(1)
+	}
+
+	client := lib.NewAPIClient(dev, log)
+	resp, err := client.PATCH(siteExcludeRulePath(siteKey, ruleKey), body, nil)
+	if err != nil {
+		Error(fmt.Sprintf("Failed to %s exclude rule: %s", action, err))
+		os.Exit(1)
+	}
+
+	if resp.IsNotFound() {
+		Error(fmt.Sprintf("Exclude rule '%s' not found on site '%s'", ruleKey, siteKey))
+		os.Exit(1)
+	}
+
+	if !resp.IsSuccess() {
+		Error(fmt.Sprintf("API Error (%d): %s", resp.StatusCode, resp.ParseError()))
+		os.Exit(1)
+	}
+
+	if siteFormat == "json" {
+		siteOutputToTarget(FormatJSON(resp.Body))
+		return
+	}
+
+	Success(fmt.Sprintf("Exclude rule '%s' %s on site '%s'", ruleKey, pastTense, siteKey))
+}
+
 var siteExcludeRemoveCmd = &cobra.Command{
 	Use:   "remove <site> <rule-key>",
 	Short: "Remove an exclude rule from a site",
@@ -246,6 +318,8 @@ Examples:
 func init() {
 	siteExcludeCmd.AddCommand(siteExcludeListCmd)
 	siteExcludeCmd.AddCommand(siteExcludeAddCmd)
+	siteExcludeCmd.AddCommand(siteExcludePauseCmd)
+	siteExcludeCmd.AddCommand(siteExcludeEnableCmd)
 	siteExcludeCmd.AddCommand(siteExcludeRemoveCmd)
 
 	siteExcludeAddCmd.Flags().StringVar(&siteExcludeDimension, "dimension", "", "Dimension: browser, traffic_type, network_group, country_code, path, ip (required)")
@@ -255,6 +329,8 @@ func init() {
 	siteExcludeAddCmd.Flags().BoolVar(&siteExcludeNoHistory, "no-history", false, "Apply to future intake traffic only (apply_to_history=false)")
 	siteExcludeAddCmd.Flags().BoolVar(&siteExcludeDisabled, "disabled", false, "Create rule disabled (enabled=false)")
 	siteExcludeAddCmd.Flags().BoolVar(&siteExcludeDryRun, "dry-run", false, "Preview matching sessions and events without saving")
+	siteExcludeAddCmd.Flags().StringVar(&siteExcludeStart, "start", "", "Dry-run preview window start (ISO 8601, with --dry-run and --end)")
+	siteExcludeAddCmd.Flags().StringVar(&siteExcludeEnd, "end", "", "Dry-run preview window end (ISO 8601, with --dry-run and --start)")
 }
 
 func siteExcludeRulesPath(siteKey string) string {
@@ -274,6 +350,8 @@ type siteExcludeAddInput struct {
 	NoHistory bool
 	Disabled  bool
 	DryRun    bool
+	Start     string
+	End       string
 }
 
 func buildSiteExcludeAddPayload(in siteExcludeAddInput) (map[string]interface{}, error) {
@@ -284,6 +362,14 @@ func buildSiteExcludeAddPayload(in siteExcludeAddInput) (map[string]interface{},
 	value := strings.TrimSpace(in.Value)
 	if value == "" {
 		return nil, fmt.Errorf("--value is required")
+	}
+	start := strings.TrimSpace(in.Start)
+	end := strings.TrimSpace(in.End)
+	if (start != "" || end != "") && !in.DryRun {
+		return nil, fmt.Errorf("--start and --end are only supported with --dry-run")
+	}
+	if (start != "") != (end != "") {
+		return nil, fmt.Errorf("--start and --end must be provided together")
 	}
 
 	payload := map[string]interface{}{
@@ -304,6 +390,10 @@ func buildSiteExcludeAddPayload(in siteExcludeAddInput) (map[string]interface{},
 	}
 	if in.DryRun {
 		payload["dry_run"] = true
+		if start != "" {
+			payload["start"] = start
+			payload["end"] = end
+		}
 	}
 
 	return payload, nil

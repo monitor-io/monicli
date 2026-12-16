@@ -31,7 +31,7 @@ func resetSiteExplainExcludeState() {
 	}
 	for _, name := range []string{
 		"dimension", "value", "operator", "reason",
-		"no-history", "disabled", "dry-run",
+		"no-history", "disabled", "dry-run", "start", "end",
 	} {
 		if flag := siteExcludeAddCmd.Flags().Lookup(name); flag != nil {
 			_ = flag.Value.Set(flag.DefValue)
@@ -46,7 +46,7 @@ func resetSiteExplainExcludeState() {
 	}
 	for _, c := range []*cobra.Command{
 		RootCmd, siteCmd, siteExplainCmd, siteExcludeCmd,
-		siteExcludeListCmd, siteExcludeAddCmd, siteExcludeRemoveCmd,
+		siteExcludeListCmd, siteExcludeAddCmd, siteExcludePauseCmd, siteExcludeEnableCmd, siteExcludeRemoveCmd,
 	} {
 		if flag := c.Flags().Lookup("help"); flag != nil {
 			_ = flag.Value.Set("false")
@@ -314,5 +314,99 @@ func TestSiteExcludeRemove(t *testing.T) {
 	}
 	if !strings.Contains(out, "rule_abc123") {
 		t.Errorf("expected confirmation mentioning rule key, got:\n%s", out)
+	}
+}
+
+func TestSiteExcludeAddDryRunWindow(t *testing.T) {
+	resetSiteExplainExcludeState()
+	t.Cleanup(func() {
+		resetSiteExplainExcludeState()
+		RootCmd.SetArgs([]string{"--help"})
+	})
+
+	var gotBody string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"dry_run": true,
+			"rule": {"site":"my-site","dimension":"network_group","operator":"eq","value":"abc123","apply_to_history":true,"enabled":true,"reason":""},
+			"matches": {"start":"2026-08-01T00:00:00+00:00","end":"2026-09-01T23:59:59+00:00","sessions":85940,"events":1203160}
+		}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(setupIntegrationTest(server.URL))
+
+	out, err := executeCmd(
+		"site", "exclude", "add", "my-site",
+		"--dimension", "network_group",
+		"--value", "abc123",
+		"--dry-run",
+		"--start", "2026-08-01T00:00:00Z",
+		"--end", "2026-09-01T23:59:59Z",
+	)
+	if err != nil {
+		t.Fatalf("execute: %v\n%s", err, out)
+	}
+	assertJSONEqual(t, gotBody, `{"dimension":"network_group","dry_run":true,"end":"2026-09-01T23:59:59Z","start":"2026-08-01T00:00:00Z","value":"abc123"}`)
+	if !strings.Contains(out, "85940 sessions") {
+		t.Errorf("expected match count in output:\n%s", out)
+	}
+
+	if _, err := buildSiteExcludeAddPayload(siteExcludeAddInput{
+		Dimension: "browser", Value: "bot", Start: "2026-08-01T00:00:00Z", End: "2026-09-01T00:00:00Z",
+	}); err == nil || !strings.Contains(err.Error(), "--dry-run") {
+		t.Fatalf("expected --dry-run validation error, got %v", err)
+	}
+	if _, err := buildSiteExcludeAddPayload(siteExcludeAddInput{
+		Dimension: "browser", Value: "bot", DryRun: true, Start: "2026-08-01T00:00:00Z",
+	}); err == nil || !strings.Contains(err.Error(), "together") {
+		t.Fatalf("expected paired start/end error, got %v", err)
+	}
+}
+
+func TestSiteExcludePauseAndEnable(t *testing.T) {
+	cases := []struct {
+		subcmd   string
+		wantJSON string
+		wantWord string
+	}{
+		{"pause", `{"enabled":false}`, "paused"},
+		{"enable", `{"enabled":true}`, "enabled"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.subcmd, func(t *testing.T) {
+			resetSiteExplainExcludeState()
+			t.Cleanup(func() {
+				resetSiteExplainExcludeState()
+				RootCmd.SetArgs([]string{"--help"})
+			})
+
+			var gotMethod, gotPath, gotBody string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				gotMethod = r.Method
+				gotPath = r.URL.Path
+				gotBody = string(b)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"key":"rule_abc123","site":"my-site","dimension":"browser","operator":"eq","value":"bot","apply_to_history":true,"enabled":false}`))
+			}))
+			t.Cleanup(server.Close)
+			t.Cleanup(setupIntegrationTest(server.URL))
+
+			out, err := executeCmd("site", "exclude", tc.subcmd, "my-site", "rule_abc123")
+			if err != nil {
+				t.Fatalf("execute: %v\n%s", err, out)
+			}
+			if gotMethod != http.MethodPatch || gotPath != "/sites/my-site/exclude_rules/rule_abc123" {
+				t.Fatalf("request = %s %s, want PATCH /sites/my-site/exclude_rules/rule_abc123", gotMethod, gotPath)
+			}
+			assertJSONEqual(t, gotBody, tc.wantJSON)
+			if !strings.Contains(out, tc.wantWord) || !strings.Contains(out, "rule_abc123") {
+				t.Errorf("unexpected output:\n%s", out)
+			}
+		})
 	}
 }

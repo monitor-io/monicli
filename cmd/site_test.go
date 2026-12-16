@@ -131,7 +131,7 @@ func TestSiteExplainCommandFlags(t *testing.T) {
 }
 
 func TestSiteExcludeCommandStructure(t *testing.T) {
-	subcommands := []string{"list", "add", "remove"}
+	subcommands := []string{"list", "add", "pause", "enable", "remove"}
 
 	for _, name := range subcommands {
 		found := false
@@ -150,7 +150,7 @@ func TestSiteExcludeCommandStructure(t *testing.T) {
 func TestSiteExcludeAddCommandFlags(t *testing.T) {
 	flags := []string{
 		"dimension", "value", "operator", "reason",
-		"no-history", "disabled", "dry-run",
+		"no-history", "disabled", "dry-run", "start", "end",
 	}
 
 	for _, flag := range flags {
