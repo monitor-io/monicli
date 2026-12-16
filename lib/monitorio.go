@@ -396,7 +396,7 @@ func getPresignedUrl(apiKey string, postBody []byte) ([]byte, error) {
 
 	api := MonitorioAPI{
 		ApiKey:    apiKey,
-		UserAgent: "monicli",
+		UserAgent: UserAgent(),
 	}
 
 	response, err, _ := api.send("POST", url, string(postBody))

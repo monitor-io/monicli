@@ -308,7 +308,7 @@ func doCLIAuthJSON(method, endpoint, authorization string, body []byte) (int, []
 		return 0, nil, fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Monicli")
+	req.Header.Set("User-Agent", UserAgent())
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -336,7 +336,7 @@ func doCLIAuthBasic(method, endpoint, apiKey string, body []byte) (int, []byte, 
 		return 0, nil, fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Monicli")
+	req.Header.Set("User-Agent", UserAgent())
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

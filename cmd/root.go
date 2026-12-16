@@ -105,7 +105,8 @@ func bindEnvVars() {
 }
 
 func init() {
-	userAgent = fmt.Sprintf("Monicli/%s", Version)
+	lib.SetUserAgentVersion(Version)
+	userAgent = lib.UserAgent()
 	cobra.OnInitialize(initConfig)
 
 	RootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", cfgFile, "Config file")

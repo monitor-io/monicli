@@ -62,7 +62,7 @@ func NewAPIClient(isDev bool, logger func(string)) *APIClient {
 	return &APIClient{
 		BaseURL:   APIBaseURL(isDev),
 		ApiKey:    GetConfigString("MONITORIO_API_KEY", "CRONITOR_API_KEY"),
-		UserAgent: "Monicli",
+		UserAgent: UserAgent(),
 		IsDev:     isDev,
 		Logger:    logger,
 	}
