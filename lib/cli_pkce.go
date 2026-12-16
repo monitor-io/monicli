@@ -85,7 +85,7 @@ func (a *BrowserAuthorization) Exchange(ctx context.Context, code string) (*Auth
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Monicli")
+	req.Header.Set("User-Agent", UserAgent())
 	// Never forward the code and verifier to a redirect destination.
 	client := *cliAuthClient()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
