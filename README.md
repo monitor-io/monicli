@@ -210,6 +210,8 @@ monicli site explain my-site --metric session_count --time 24h --format table
 monicli site exclude list my-site
 monicli site exclude add my-site --dimension browser --value meta-webindexer --dry-run
 monicli site exclude add my-site --dimension path --operator startsWith --value /admin --reason "Internal"
+monicli site exclude pause my-site rule_abc123
+monicli site exclude enable my-site rule_abc123
 monicli site exclude remove my-site rule_abc123
 ```
 
