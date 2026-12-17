@@ -11,6 +11,29 @@ Monicli is the official command-line client for [Monitor.io](https://monitor.io)
 * Send telemetry pings (`monicli ping`)
 * Manage monitors, status pages, issues, notifications, integrations, sites, groups, environments, teams, and API keys directly from your terminal
 
+## Table of Contents
+
+- [Installation](#installation)
+- [Usage](#usage)
+  - [Sign in or create an account](#sign-in-or-create-an-account)
+  - [Cron Management](#cron-management)
+    - [How `monicli sync` changes a crontab](#how-monicli-sync-changes-a-crontab)
+  - [API Resources](#api-resources)
+    - [Monitors](#monitors)
+    - [Status Pages](#status-pages)
+    - [Issues](#issues)
+    - [Notifications](#notifications)
+    - [Integrations](#integrations)
+    - [Groups](#groups)
+    - [Sites](#sites)
+    - [Environments](#environments)
+    - [Team](#team)
+    - [API Keys](#api-keys)
+  - [Common Flags](#common-flags)
+- [Configuration and Secrets](#configuration-and-secrets)
+  - [Config File Resolution](#config-file-resolution)
+  - [Telemetry Host](#telemetry-host)
+
 ## Installation
 
 Monicli is packaged as a single standalone binary for Linux, macOS, FreeBSD, and Windows.
