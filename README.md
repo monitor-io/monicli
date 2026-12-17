@@ -1,3 +1,13 @@
+<p>
+  <a href="https://monitor.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://cdn.cronitor.io/static/img/monitorio-logo-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://cdn.cronitor.io/static/img/monitorio-logo-light.svg">
+      <img alt="Monitor.io" src="https://cdn.cronitor.io/static/img/monitorio-logo-light.svg" width="222" height="28">
+    </picture>
+  </a>
+</p>
+
 # Monicli
 [![Tests](https://github.com/monitor-io/monicli/actions/workflows/tests.yml/badge.svg)](https://github.com/monitor-io/monicli/actions/workflows/tests.yml)
 
@@ -5,9 +15,9 @@
 
 **Command line tools for Monitor.io**
 
-Monicli is the official command-line client for [Monitor.io](https://monitor.io). Use it on your workstation or deploy it to servers to:
+[Monitor.io](https://monitor.io/) is production monitoring for developers and their agents — error tracking, cron and background job monitoring, uptime checks, heartbeats, web analytics, and status pages in one tool. Monicli is the official command-line client — use it on your workstation or deploy it to servers to:
 
-* Execute and monitor cron jobs and scripts (`monicli exec`, `monicli sync`)
+* Wrap and monitor any command, script, or cron job with log capture (`monicli exec`, `monicli sync`)
 * Send telemetry pings (`monicli ping`)
 * Manage monitors, status pages, issues, notifications, integrations, sites, groups, environments, teams, and API keys directly from your terminal
 
@@ -16,7 +26,8 @@ Monicli is the official command-line client for [Monitor.io](https://monitor.io)
 - [Installation](#installation)
 - [Usage](#usage)
   - [Sign in or create an account](#sign-in-or-create-an-account)
-  - [Cron Management](#cron-management)    
+  - [Monitor Any Command (`monicli exec`)](#monitor-any-command-monicli-exec)
+  - [Cron Management](#cron-management)
   - [API Resources](#api-resources)    
   - [Common Flags](#common-flags)
 - [Configuration and Secrets](#configuration-and-secrets)
@@ -62,6 +73,22 @@ monicli auth logout
 ```
 
 Logout revokes this installation's machine credential and removes it locally.
+
+### Monitor Any Command (`monicli exec`)
+
+Wrap any script, background job, CI step, or process with `monicli exec` to monitor execution and record logs in Monitor.io:
+
+```bash
+monicli exec <monitor-key> /path/to/backup.sh --full
+```
+
+- Sends a `run` ping when the command starts and `complete` or `fail` when it finishes, with duration and exit code.
+- Captures combined `stdout` and `stderr` and uploads the run logs to Monitor.io while still streaming output locally and preserving the command's exit code.
+- Everything after `<monitor-key>` is passed straight to the wrapped command. Pass `monicli exec` flags before `<monitor-key>` — for example, `--no-stdout` to skip sending command output and logs:
+
+```bash
+monicli exec --no-stdout <monitor-key> /path/to/backup.sh --full
+```
 
 ### Cron Management
 
