@@ -34,6 +34,43 @@ func TestEnvVarFallback_MonitorioWinsOverCronitor(t *testing.T) {
 	}
 }
 
+func TestIngestKeyEnv_PingKeyPrecedence(t *testing.T) {
+	resetConfigureTestState(t)
+	viperUnset(varPingApiKey)
+	bindEnvVars()
+
+	// Lowest precedence first: each variable must win over the ones before it.
+	for _, name := range []string{
+		"CRONITOR_INGEST_KEY",
+		"MONITORIO_INGEST_KEY",
+		"CRONITOR_PING_API_KEY",
+		"MONITORIO_PING_API_KEY",
+	} {
+		t.Setenv(name, "value-of-"+name)
+		if got := viper.GetString(varPingApiKey); got != "value-of-"+name {
+			t.Fatalf("ping key with %s set = %q, want value-of-%s", name, got, name)
+		}
+	}
+}
+
+func TestIngestKeyEnv_NotUsedForManagementAPI(t *testing.T) {
+	fake := &compatFake{}
+	withCompatTest(t, fake)
+	viperUnset(varApiKey, varPingApiKey)
+	bindEnvVars()
+	t.Setenv("MONITORIO_API_KEY", "")
+	t.Setenv("CRONITOR_API_KEY", "")
+	t.Setenv("MONITORIO_INGEST_KEY", compatPingOnlyKey)
+
+	sendPing("ok", compatMonitorKey, "", "", 0, nil, nil, nil, "", nil)
+	if !fake.sawPathPrefix("/ping/" + compatPingOnlyKey + "/" + compatMonitorKey) {
+		t.Fatal("ping should use the ingest key")
+	}
+	if getMonitorioAPI().ApiKey == compatPingOnlyKey {
+		t.Fatal("Management API calls must not use the ingest key")
+	}
+}
+
 func TestConfigFallback_ReadsLegacyCronitorKeys(t *testing.T) {
 	resetConfigureTestState(t)
 	viperUnset(varApiKey, varPingApiKey, varEnv, varHostname, varConfig)

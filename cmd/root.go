@@ -94,7 +94,7 @@ func bindEnvVars() {
 	_ = viper.BindEnv(varEnv, "MONITORIO_ENV", "CRONITOR_ENV")
 	_ = viper.BindEnv(varHostname, "MONITORIO_HOSTNAME", "CRONITOR_HOSTNAME")
 	_ = viper.BindEnv(varLog, "MONITORIO_LOG", "CRONITOR_LOG")
-	_ = viper.BindEnv(varPingApiKey, "MONITORIO_PING_API_KEY", "CRONITOR_PING_API_KEY")
+	_ = viper.BindEnv(varPingApiKey, "MONITORIO_PING_API_KEY", "CRONITOR_PING_API_KEY", "MONITORIO_INGEST_KEY", "CRONITOR_INGEST_KEY")
 	_ = viper.BindEnv(varPingApiHost, "MONITORIO_PING_API_HOST", "MONITORIO_INGEST_URL", "CRONITOR_PING_API_HOST", "CRONITOR_INGEST_URL")
 	_ = viper.BindEnv(varExcludeText, "MONITORIO_EXCLUDE_TEXT", "CRONITOR_EXCLUDE_TEXT")
 	_ = viper.BindEnv(varConfig, "MONITORIO_CONFIG", "CRONITOR_CONFIG")

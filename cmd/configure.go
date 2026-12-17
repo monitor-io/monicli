@@ -51,6 +51,7 @@ WARNING: --api-key and --ping-api-key appear in shell history and process lists.
 Environment variables that are read (CRONITOR_* equivalents are also accepted as fallback):
   MONITORIO_API_KEY
   MONITORIO_PING_API_KEY
+  MONITORIO_INGEST_KEY (sends pings when no ping key variable is set)
   MONITORIO_PING_API_HOST
   MONITORIO_CONFIG
   MONITORIO_EXCLUDE_TEXT

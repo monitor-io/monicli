@@ -279,6 +279,7 @@ All `MONITORIO_*` environment variables also accept their legacy `CRONITOR_*` eq
 
 - `MONITORIO_API_KEY` (fallback: `CRONITOR_API_KEY`)
 - `MONITORIO_PING_API_KEY` (fallback: `CRONITOR_PING_API_KEY`)
+- `MONITORIO_INGEST_KEY` (fallback: `CRONITOR_INGEST_KEY`): the ingest key the Monitor.io SDKs use. `monicli exec` and `monicli ping` send pings with it when neither ping key variable is set. It is not used for API commands such as `sync`, or for uploading job output from `exec`; those need `MONITORIO_API_KEY`.
 - `MONITORIO_PING_API_HOST` / `MONITORIO_INGEST_URL` (fallback: `CRONITOR_PING_API_HOST` / `CRONITOR_INGEST_URL`)
 - `MONITORIO_CONFIG` (fallback: `CRONITOR_CONFIG`)
 - `MONITORIO_ENV` (fallback: `CRONITOR_ENV`)
