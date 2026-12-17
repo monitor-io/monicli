@@ -27,7 +27,7 @@ scopes that your own role has.
 Kinds: custom (choose scopes with --scope), sdk, telemetry.
 Scopes: monitor:telemetry, monitor:read, monitor:write, site:read, site:write,
 statuspage:read, statuspage:write, issue:read, issue:write,
-integration:read, integration:write.
+integration:read, integration:write, errors:read, errors:write.
 
 The list table masks key values. --format json prints them in full.
 

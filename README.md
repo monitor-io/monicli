@@ -9,7 +9,7 @@ Monicli is the official command-line client for [Monitor.io](https://monitor.io)
 
 * Execute and monitor cron jobs and scripts (`monicli exec`, `monicli sync`)
 * Send telemetry pings (`monicli ping`)
-* Manage monitors, status pages, issues, notifications, integrations, sites, groups, environments, teams, and API keys directly from your terminal
+* Manage monitors, status pages, issues, error tracking, notifications, integrations, sites, groups, environments, teams, and API keys directly from your terminal
 
 ## Table of Contents
 
@@ -95,7 +95,7 @@ SHELL=/etc/monicli/shell
 
 ### API Resources
 
-Manage Monitor.io resources directly from the command line. Both singular and plural resource names are supported (e.g. `monicli monitor list` and `monicli monitors list`).
+Manage Monitor.io resources directly from the command line. Both singular and plural resource names are supported (e.g. `monicli monitor list` and `monicli monitors list`), except `monicli error`, which is singular only.
 
 #### Monitors
 
@@ -215,6 +215,35 @@ monicli site exclude add my-site --dimension path --operator startsWith --value 
 monicli site exclude pause my-site rule_abc123
 monicli site exclude enable my-site rule_abc123
 monicli site exclude remove my-site rule_abc123
+```
+
+#### Error Tracking
+
+`monicli error` covers errors that your SDKs send to an Error App. JavaScript errors collected by a RUM site are separate: use `monicli site error`.
+
+```bash
+monicli error list --status open --env production             # Error groups
+monicli error list --app <app-key> --level error,fatal --order-by -event_count
+monicli error get <error-key>                                 # Group and its latest event
+monicli error update <error-key> --status resolved            # In every environment
+monicli error update <error-key> --status ignored --env staging
+monicli error update <error-key> --status open                # Reopen
+monicli error event list <error-key> --limit 20
+monicli error event get <error-key> <event-id>
+
+# Error Apps
+monicli error app list
+monicli error app get <app-key>
+monicli error app create -d '{"name":"Billing API"}'
+monicli error app create -d '{"name":"Web App","allow_pings":false}' -o web-app.json
+monicli error app update <app-key> -d '{"filter_browser_extensions":false}'
+monicli error app rotate-key <app-key>                        # Old key stops working; asks first, --yes skips
+monicli error app delete <app-key>                            # Also deletes its errors and events; asks first
+
+# Source maps
+monicli error sourcemap list <app-key> --release 1.4.2
+monicli error sourcemap upload <app-key> dist/app.js.map --release 1.4.2
+monicli error sourcemap delete <app-key> <sourcemap-id>
 ```
 
 #### Environments
