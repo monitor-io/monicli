@@ -78,6 +78,8 @@ var legacyConfigKeyMap = map[string]string{
 	"CRONITOR_HOSTNAME":                varHostname,
 	"CRONITOR_LOG":                     varLog,
 	"CRONITOR_PING_API_KEY":            varPingApiKey,
+	"MONITORIO_INGEST_KEY":             varPingApiKey,
+	"CRONITOR_INGEST_KEY":              varPingApiKey,
 	"CRONITOR_PING_API_HOST":           varPingApiHost,
 	"CRONITOR_INGEST_URL":              varPingApiHost,
 	"MONITORIO_INGEST_URL":             varPingApiHost,
@@ -112,7 +114,7 @@ func init() {
 	RootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", cfgFile, "Config file")
 	RootCmd.PersistentFlags().StringVar(&environment, "env", environment, "Monitor.io Environment")
 	RootCmd.PersistentFlags().StringVarP(&apiKey, "api-key", "k", apiKey, "Monitor.io API Key (appears in shell history and process lists; prefer MONITORIO_API_KEY)")
-	RootCmd.PersistentFlags().StringVarP(&pingApiKey, "ping-api-key", "p", pingApiKey, "Ping API Key (appears in shell history and process lists; prefer MONITORIO_PING_API_KEY)")
+	RootCmd.PersistentFlags().StringVarP(&pingApiKey, "ping-api-key", "p", pingApiKey, "Ingest / Ping API Key (appears in shell history and process lists; prefer MONITORIO_INGEST_KEY)")
 	RootCmd.PersistentFlags().StringVar(&pingApiHostFlag, "ping-api-host", pingApiHostFlag, "Telemetry host for pings, e.g. eu.ingest.monitor.io (default: ingest.monitor.io)")
 	RootCmd.PersistentFlags().StringVarP(&hostname, "hostname", "n", hostname, "A unique identifier for this host (default: system hostname)")
 	RootCmd.PersistentFlags().StringVarP(&debugLog, "log", "l", debugLog, "Write debug logs to supplied file")

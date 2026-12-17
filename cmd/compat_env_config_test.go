@@ -69,6 +69,42 @@ func TestIngestKeyEnv_NotUsedForManagementAPI(t *testing.T) {
 	if getMonitorioAPI().ApiKey == compatPingOnlyKey {
 		t.Fatal("Management API calls must not use the ingest key")
 	}
+	if got := logUploadKey(); got != compatPingOnlyKey {
+		t.Fatalf("logUploadKey() = %q, want %q", got, compatPingOnlyKey)
+	}
+}
+
+func TestIngestKeyConfig_ReadsFromJsonConfigAndSkipsEmptyLogUpload(t *testing.T) {
+	resetConfigureTestState(t)
+	prevCfg := viper.GetString(varConfig)
+	t.Cleanup(func() {
+		viper.Set(varConfig, prevCfg)
+		viper.SetDefault(varPingApiKey, "")
+	})
+	t.Setenv("MONITORIO_API_KEY", "")
+	t.Setenv("CRONITOR_API_KEY", "")
+	t.Setenv("MONITORIO_PING_API_KEY", "")
+	t.Setenv("CRONITOR_PING_API_KEY", "")
+	t.Setenv("MONITORIO_INGEST_KEY", "")
+	t.Setenv("CRONITOR_INGEST_KEY", "")
+
+	if got := logUploadKey(); got != "" {
+		t.Fatalf("logUploadKey() with no keys = %q, want empty", got)
+	}
+
+	viperUnset(varPingApiKey, varConfig)
+	path := filepath.Join(t.TempDir(), "monicli.json")
+	if err := os.WriteFile(path, []byte(`{"MONITORIO_INGEST_KEY":"file-ingest-key"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	viper.Set(varConfig, path)
+	initConfig()
+	if got := viper.GetString(varPingApiKey); got != "file-ingest-key" {
+		t.Fatalf("ping key from JSON MONITORIO_INGEST_KEY = %q, want file-ingest-key", got)
+	}
+	if got := logUploadKey(); got != "file-ingest-key" {
+		t.Fatalf("logUploadKey() from JSON MONITORIO_INGEST_KEY = %q, want file-ingest-key", got)
+	}
 }
 
 func TestConfigFallback_ReadsLegacyCronitorKeys(t *testing.T) {
