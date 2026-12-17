@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -79,9 +80,10 @@ func buildFunnelSteps(rawSteps []string) ([]funnelStep, error) {
 	return steps, nil
 }
 
+var labelWhereClauseRe = regexp.MustCompile("(^|\\s)where\\s+value\\s*[<>=]")
+
 func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
-	spec, label, hasLabel := strings.Cut(raw, " as ")
-	spec = strings.TrimSpace(spec)
+	specAndWhere, label, hasLabel := strings.Cut(raw, " as ")
 	if hasLabel {
 		label = strings.TrimSpace(label)
 		if label == "" {
@@ -92,24 +94,36 @@ func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
 		}
 	}
 
-	if strings.EqualFold(spec, "pageview") {
-		return funnelStep{EventName: "Pageview", Label: label}, nil
+	spec, whereClause, hasWhere := strings.Cut(specAndWhere, " where ")
+	if !hasWhere {
+		trimmed := strings.TrimRight(specAndWhere, " \t")
+		if strings.HasSuffix(trimmed, " where") {
+			hasWhere = true
+			spec = strings.TrimSuffix(trimmed, " where")
+			whereClause = ""
+		}
+	}
+	spec = strings.TrimSpace(spec)
+	if hasLabel && !hasWhere && labelWhereClauseRe.MatchString(label) {
+		return funnelStep{}, fmt.Errorf("step %d (%q): put the where clause before the \" as <label>\" part", stepNum, raw)
 	}
 
-	if len(spec) >= len("pageview:") && strings.EqualFold(spec[:len("pageview:")], "pageview:") {
+	var step funnelStep
+	switch {
+	case strings.EqualFold(spec, "pageview"):
+		step = funnelStep{EventName: "Pageview", Label: label}
+	case len(spec) >= len("pageview:") && strings.EqualFold(spec[:len("pageview:")], "pageview:"):
 		pathSpec := spec[len("pageview:"):]
 		filter, err := parseFunnelPathFilter(stepNum, raw, pathSpec)
 		if err != nil {
 			return funnelStep{}, err
 		}
-		return funnelStep{
+		step = funnelStep{
 			EventName: "Pageview",
 			Filters:   []funnelStepFilter{filter},
 			Label:     label,
-		}, nil
-	}
-
-	if len(spec) >= len("event:") && strings.EqualFold(spec[:len("event:")], "event:") {
+		}
+	case len(spec) >= len("event:") && strings.EqualFold(spec[:len("event:")], "event:"):
 		eventName := spec[len("event:"):]
 		if eventName == "" {
 			return funnelStep{}, fmt.Errorf("step %d (%q): event name cannot be empty", stepNum, raw)
@@ -117,13 +131,79 @@ func parseFunnelStep(stepNum int, raw string) (funnelStep, error) {
 		if utf8.RuneCountInString(eventName) > funnelMaxEventLen {
 			return funnelStep{}, fmt.Errorf("step %d (%q): event name must be 1..%d characters", stepNum, raw, funnelMaxEventLen)
 		}
-		return funnelStep{
+		step = funnelStep{
 			EventName: eventName,
 			Label:     label,
-		}, nil
+		}
+	default:
+		return funnelStep{}, fmt.Errorf("step %d (%q): invalid step; expected pageview, pageview:<path> (optional trailing * or *contains*), or event:<name>", stepNum, raw)
 	}
 
-	return funnelStep{}, fmt.Errorf("step %d (%q): invalid step; expected pageview, pageview:<path> (optional trailing * or *contains*), or event:<name>", stepNum, raw)
+	if hasWhere {
+		whereFilter, err := parseFunnelWhereFilter(stepNum, raw, whereClause)
+		if err != nil {
+			return funnelStep{}, err
+		}
+		step.Filters = append(step.Filters, whereFilter)
+	}
+
+	return step, nil
+}
+
+func parseFunnelWhereFilter(stepNum int, raw, whereClause string) (funnelStepFilter, error) {
+	clause := strings.TrimSpace(whereClause)
+	if clause == "" {
+		return funnelStepFilter{}, fmt.Errorf("step %d (%q): where clause cannot be empty; expected value<op><int>", stepNum, raw)
+	}
+
+	dimEnd := strings.IndexAny(clause, " \t=<>!")
+	var dim, rest string
+	if dimEnd == -1 {
+		dim = clause
+	} else {
+		dim = clause[:dimEnd]
+		rest = strings.TrimSpace(clause[dimEnd:])
+	}
+
+	if dim != "value" {
+		return funnelStepFilter{}, fmt.Errorf("step %d (%q): only 'value' is supported after where, got %q", stepNum, raw, dim)
+	}
+	if rest == "" {
+		return funnelStepFilter{}, fmt.Errorf("step %d (%q): missing operator after where value; use =, >, >=, <, or <=", stepNum, raw)
+	}
+
+	var op, val string
+	switch {
+	case strings.HasPrefix(rest, "=="):
+		return funnelStepFilter{}, fmt.Errorf("step %d (%q): operator \"==\" is not supported after where; use =, >, >=, <, or <=", stepNum, raw)
+	case strings.HasPrefix(rest, ">="):
+		op = "gte"
+		val = strings.TrimSpace(rest[2:])
+	case strings.HasPrefix(rest, "<="):
+		op = "lte"
+		val = strings.TrimSpace(rest[2:])
+	case strings.HasPrefix(rest, ">"):
+		op = "gt"
+		val = strings.TrimSpace(rest[1:])
+	case strings.HasPrefix(rest, "<"):
+		op = "lt"
+		val = strings.TrimSpace(rest[1:])
+	case strings.HasPrefix(rest, "="):
+		op = "eq"
+		val = strings.TrimSpace(rest[1:])
+	default:
+		return funnelStepFilter{}, fmt.Errorf("step %d (%q): missing or unsupported operator in where clause %q; use =, >, >=, <, or <=", stepNum, raw, clause)
+	}
+
+	if err := validateValueFilter(op, val); err != nil {
+		return funnelStepFilter{}, fmt.Errorf("step %d (%q): %w", stepNum, raw, err)
+	}
+
+	return funnelStepFilter{
+		Dimension: "value",
+		Operator:  op,
+		Value:     val,
+	}, nil
 }
 
 func parseFunnelPathFilter(stepNum int, raw, pathSpec string) (funnelStepFilter, error) {

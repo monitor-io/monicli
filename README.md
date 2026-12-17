@@ -205,6 +205,8 @@ monicli group resume <key>                             # Resume all monitors
 monicli site list
 monicli site get my-site --with-snippet
 monicli site query --site my-site --type aggregation --metric session_count
+monicli site query --site my-site --type breakdown --metric session_count,value_sum,value_avg --group-by event_name --order-by -value_sum
+monicli site query --site my-site --type aggregation --metric value_sum,value_p90 --filter "event_name:eq:checkout_completed,value:gte:100"
 monicli site query --site my-site --type funnel --step 'pageview:/app/' --step 'event:dashboard_opted_in'
 monicli site explain my-site --metric session_count --time 24h
 monicli site explain my-site --metric session_count --time 24h --format table

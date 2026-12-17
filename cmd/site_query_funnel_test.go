@@ -234,6 +234,188 @@ func TestParseFunnelStep(t *testing.T) {
 	}
 }
 
+func TestParseFunnelStep_WhereClause(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    funnelStep
+		wantErr string
+	}{
+		{
+			name: "label that repeats the where clause text",
+			raw:  "event:x where value>=100 as Orders where value>=100",
+			want: funnelStep{
+				EventName: "x",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "gte", Value: "100"}},
+				Label:     "Orders where value>=100",
+			},
+		},
+		{
+			name:    "where clause after label",
+			raw:     "event:x as Big where value>=100",
+			wantErr: "put the where clause before",
+		},
+		{
+			name: "event with where gte",
+			raw:  "event:checkout_completed where value>=100",
+			want: funnelStep{
+				EventName: "checkout_completed",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "gte", Value: "100"}},
+			},
+		},
+		{
+			name: "event with where and label",
+			raw:  "event:checkout_completed where value>=100 as Large order",
+			want: funnelStep{
+				EventName: "checkout_completed",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "gte", Value: "100"}},
+				Label:     "Large order",
+			},
+		},
+		{
+			name: "pageview path with where appended after path",
+			raw:  "pageview:/checkout/* where value>0",
+			want: funnelStep{
+				EventName: "Pageview",
+				Filters: []funnelStepFilter{
+					{Dimension: "path", Operator: "startsWith", Value: "/checkout/"},
+					{Dimension: "value", Operator: "gt", Value: "0"},
+				},
+			},
+		},
+		{
+			name: "bare pageview with where eq",
+			raw:  "pageview where value=42",
+			want: funnelStep{
+				EventName: "Pageview",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "eq", Value: "42"}},
+			},
+		},
+		{
+			name: "spaces around operator",
+			raw:  "event:checkout_completed where value >= 100",
+			want: funnelStep{
+				EventName: "checkout_completed",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "gte", Value: "100"}},
+			},
+		},
+		{
+			name: "operator eq negative integer",
+			raw:  "event:refund where value = -12",
+			want: funnelStep{
+				EventName: "refund",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "eq", Value: "-12"}},
+			},
+		},
+		{
+			name: "operator gt",
+			raw:  "event:order where value>5",
+			want: funnelStep{
+				EventName: "order",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "gt", Value: "5"}},
+			},
+		},
+		{
+			name: "operator lt",
+			raw:  "event:order where value<50",
+			want: funnelStep{
+				EventName: "order",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "lt", Value: "50"}},
+			},
+		},
+		{
+			name: "operator lte max int64",
+			raw:  "event:order where value <= 9223372036854775807",
+			want: funnelStep{
+				EventName: "order",
+				Filters:   []funnelStepFilter{{Dimension: "value", Operator: "lte", Value: "9223372036854775807"}},
+			},
+		},
+		{
+			name:    "where dimension not value",
+			raw:     "event:checkout where path=/cart",
+			wantErr: "only 'value' is supported after where",
+		},
+		{
+			name:    "where non-integer float",
+			raw:     "event:checkout where value>=1.5",
+			wantErr: "integer",
+		},
+		{
+			name:    "where non-integer text",
+			raw:     "event:checkout where value>=abc",
+			wantErr: "integer",
+		},
+		{
+			name:    "where leading plus rejected",
+			raw:     "event:checkout where value>=+5",
+			wantErr: "integer",
+		},
+		{
+			name:    "where missing operator bare value",
+			raw:     "event:checkout where value",
+			wantErr: "operator",
+		},
+		{
+			name:    "where missing operator with space",
+			raw:     "event:checkout where value 100",
+			wantErr: "operator",
+		},
+		{
+			name:    "where empty trailing space",
+			raw:     "event:checkout where ",
+			wantErr: "empty",
+		},
+		{
+			name:    "where empty no trailing space",
+			raw:     "event:checkout where",
+			wantErr: "empty",
+		},
+		{
+			name:    "where empty value after operator",
+			raw:     "event:checkout where value>=",
+			wantErr: "integer",
+		},
+		{
+			name:    "where out of int64 range",
+			raw:     "event:checkout where value>9223372036854775808",
+			wantErr: "64-bit",
+		},
+		{
+			name:    "where double equals rejected",
+			raw:     "event:checkout where value==100",
+			wantErr: "==",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseFunnelStep(1, tc.raw)
+			if tc.wantErr != "" {
+				if err == nil {
+					t.Fatalf("expected error containing %q, got nil (step=%+v)", tc.wantErr, got)
+				}
+				if !strings.Contains(err.Error(), tc.wantErr) {
+					t.Errorf("error = %q, want substring %q", err.Error(), tc.wantErr)
+				}
+				if !strings.Contains(err.Error(), "step 1") {
+					t.Errorf("error %q should include step number", err.Error())
+				}
+				if !strings.Contains(err.Error(), tc.raw) {
+					t.Errorf("error %q should include step text %q", err.Error(), tc.raw)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestParseFunnelWindow(t *testing.T) {
 	tests := []struct {
 		raw     string
@@ -496,6 +678,29 @@ func TestRenderQueryTable_Funnel(t *testing.T) {
 	}
 	if strings.Count(lines[1], "-") < 2 {
 		t.Errorf("expected '-' for FROM PREV and DROP-OFF on step 1 row: %q", lines[1])
+	}
+}
+
+func TestFormatFunnelLabel_ValueFilter(t *testing.T) {
+	got := formatFunnelLabel(map[string]interface{}{
+		"event_name": "checkout_completed",
+		"filters": []interface{}{
+			map[string]interface{}{"dimension": "value", "operator": "gte", "value": "100"},
+		},
+	})
+	if got != "checkout_completed (value gte 100)" {
+		t.Errorf("formatFunnelLabel = %q, want %q", got, "checkout_completed (value gte 100)")
+	}
+}
+
+func TestFormatFunnelLabel_NumericValueFilter(t *testing.T) {
+	var row map[string]interface{}
+	body := "{\"event_name\":\"checkout_completed\",\"filters\":[{\"dimension\":\"value\",\"operator\":\"gte\",\"value\":100}]}"
+	if err := json.Unmarshal([]byte(body), &row); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := formatFunnelLabel(row), "checkout_completed (value gte 100)"; got != want {
+		t.Errorf("formatFunnelLabel = %q, want %q", got, want)
 	}
 }
 
