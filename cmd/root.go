@@ -72,21 +72,27 @@ var varConfig = "MONITORIO_CONFIG"
 var varUsers = "MONITORIO_USERS"
 var varApiVersion = "MONITORIO_API_VERSION"
 
-var legacyConfigKeyMap = map[string]string{
-	"CRONITOR_API_KEY":                 varApiKey,
-	"CRONITOR_ENV":                     varEnv,
-	"CRONITOR_HOSTNAME":                varHostname,
-	"CRONITOR_LOG":                     varLog,
-	"CRONITOR_PING_API_KEY":            varPingApiKey,
-	"CRONITOR_PING_API_HOST":           varPingApiHost,
-	"CRONITOR_INGEST_URL":              varPingApiHost,
-	"MONITORIO_INGEST_URL":             varPingApiHost,
-	"CRONITOR_EXCLUDE_TEXT":            varExcludeText,
-	"CRONITOR_CONFIG":                  varConfig,
-	"CRONITOR_USERS":                   varUsers,
-	"CRONITOR_API_VERSION":             varApiVersion,
-	"CRONITOR_AUTH_MANAGED":            varAuthManaged,
-	"CRONITOR_MACHINE_CREDENTIAL_NAME": varMachineCredentialName,
+// legacyConfigKeys pairs a config file name with the setting it supplies. When
+// a file holds several names for one setting, the name listed last wins, so
+// each setting's names run from lowest precedence to highest, matching the
+// environment variable order in bindEnvVars.
+var legacyConfigKeys = [][2]string{
+	{"CRONITOR_API_KEY", varApiKey},
+	{"CRONITOR_ENV", varEnv},
+	{"CRONITOR_HOSTNAME", varHostname},
+	{"CRONITOR_LOG", varLog},
+	{"CRONITOR_INGEST_KEY", varPingApiKey},
+	{"MONITORIO_INGEST_KEY", varPingApiKey},
+	{"CRONITOR_PING_API_KEY", varPingApiKey},
+	{"CRONITOR_INGEST_URL", varPingApiHost},
+	{"CRONITOR_PING_API_HOST", varPingApiHost},
+	{"MONITORIO_INGEST_URL", varPingApiHost},
+	{"CRONITOR_EXCLUDE_TEXT", varExcludeText},
+	{"CRONITOR_CONFIG", varConfig},
+	{"CRONITOR_USERS", varUsers},
+	{"CRONITOR_API_VERSION", varApiVersion},
+	{"CRONITOR_AUTH_MANAGED", varAuthManaged},
+	{"CRONITOR_MACHINE_CREDENTIAL_NAME", varMachineCredentialName},
 }
 
 func bindEnvVars() {
@@ -94,7 +100,7 @@ func bindEnvVars() {
 	_ = viper.BindEnv(varEnv, "MONITORIO_ENV", "CRONITOR_ENV")
 	_ = viper.BindEnv(varHostname, "MONITORIO_HOSTNAME", "CRONITOR_HOSTNAME")
 	_ = viper.BindEnv(varLog, "MONITORIO_LOG", "CRONITOR_LOG")
-	_ = viper.BindEnv(varPingApiKey, "MONITORIO_PING_API_KEY", "CRONITOR_PING_API_KEY")
+	_ = viper.BindEnv(varPingApiKey, "MONITORIO_PING_API_KEY", "CRONITOR_PING_API_KEY", "MONITORIO_INGEST_KEY", "CRONITOR_INGEST_KEY")
 	_ = viper.BindEnv(varPingApiHost, "MONITORIO_PING_API_HOST", "MONITORIO_INGEST_URL", "CRONITOR_PING_API_HOST", "CRONITOR_INGEST_URL")
 	_ = viper.BindEnv(varExcludeText, "MONITORIO_EXCLUDE_TEXT", "CRONITOR_EXCLUDE_TEXT")
 	_ = viper.BindEnv(varConfig, "MONITORIO_CONFIG", "CRONITOR_CONFIG")
@@ -112,7 +118,7 @@ func init() {
 	RootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", cfgFile, "Config file")
 	RootCmd.PersistentFlags().StringVar(&environment, "env", environment, "Monitor.io Environment")
 	RootCmd.PersistentFlags().StringVarP(&apiKey, "api-key", "k", apiKey, "Monitor.io API Key (appears in shell history and process lists; prefer MONITORIO_API_KEY)")
-	RootCmd.PersistentFlags().StringVarP(&pingApiKey, "ping-api-key", "p", pingApiKey, "Ping API Key (appears in shell history and process lists; prefer MONITORIO_PING_API_KEY)")
+	RootCmd.PersistentFlags().StringVarP(&pingApiKey, "ping-api-key", "p", pingApiKey, "Ingest / Ping API Key (appears in shell history and process lists; prefer MONITORIO_INGEST_KEY)")
 	RootCmd.PersistentFlags().StringVar(&pingApiHostFlag, "ping-api-host", pingApiHostFlag, "Telemetry host for pings, e.g. eu.ingest.monitor.io (default: ingest.monitor.io)")
 	RootCmd.PersistentFlags().StringVarP(&hostname, "hostname", "n", hostname, "A unique identifier for this host (default: system hostname)")
 	RootCmd.PersistentFlags().StringVarP(&debugLog, "log", "l", debugLog, "Write debug logs to supplied file")
@@ -195,10 +201,10 @@ func applyLegacyConfigDefaults(path string) {
 	if json.Unmarshal(data, &raw) != nil {
 		return
 	}
-	for legacyKey, primaryKey := range legacyConfigKeyMap {
+	for _, pair := range legacyConfigKeys {
 		for k, v := range raw {
-			if strings.EqualFold(k, legacyKey) && v != nil {
-				viper.SetDefault(primaryKey, v)
+			if strings.EqualFold(k, pair[0]) && v != nil {
+				viper.SetDefault(pair[1], v)
 			}
 		}
 	}

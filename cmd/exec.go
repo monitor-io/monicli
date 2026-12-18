@@ -420,11 +420,22 @@ func isStaleFile(file os.FileInfo) bool {
 	return time.Now().Sub(file.ModTime()) > timeLimit
 }
 
+func logUploadKey() string {
+	if key := viper.GetString(varApiKey); key != "" {
+		return key
+	}
+	return viper.GetString(varPingApiKey)
+}
+
 func shipLogData(tempFile *os.File, series string, wg *sync.WaitGroup) {
+	defer wg.Done()
+	key := logUploadKey()
+	if key == "" {
+		return
+	}
 	outputForLogs := gatherOutput(tempFile, false)
-	_, err := lib.SendLogData(viper.GetString(varApiKey), monitorCode, series, string(outputForLogs))
+	_, err := lib.SendLogData(key, monitorCode, series, string(outputForLogs))
 	if err != nil {
 		log(fmt.Sprintf("%v", err))
 	}
-	wg.Done()
 }

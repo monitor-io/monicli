@@ -49,8 +49,9 @@ You can use a default config file for some things and environment variables or c
 WARNING: --api-key and --ping-api-key appear in shell history and process lists. Prefer environment variables set outside the transcript (export MONITORIO_API_KEY=... in your profile, crontab, or service unit).
 
 Environment variables that are read (CRONITOR_* equivalents are also accepted as fallback):
-  MONITORIO_API_KEY
-  MONITORIO_PING_API_KEY
+  MONITORIO_INGEST_KEY (sends pings; uploads exec job output when no API key is set)
+  MONITORIO_API_KEY (manages monitors via sync, monitor create, etc.)
+  MONITORIO_PING_API_KEY (legacy alias for MONITORIO_INGEST_KEY)
   MONITORIO_PING_API_HOST
   MONITORIO_CONFIG
   MONITORIO_EXCLUDE_TEXT
