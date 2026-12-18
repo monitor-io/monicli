@@ -72,23 +72,27 @@ var varConfig = "MONITORIO_CONFIG"
 var varUsers = "MONITORIO_USERS"
 var varApiVersion = "MONITORIO_API_VERSION"
 
-var legacyConfigKeyMap = map[string]string{
-	"CRONITOR_API_KEY":                 varApiKey,
-	"CRONITOR_ENV":                     varEnv,
-	"CRONITOR_HOSTNAME":                varHostname,
-	"CRONITOR_LOG":                     varLog,
-	"CRONITOR_PING_API_KEY":            varPingApiKey,
-	"MONITORIO_INGEST_KEY":             varPingApiKey,
-	"CRONITOR_INGEST_KEY":              varPingApiKey,
-	"CRONITOR_PING_API_HOST":           varPingApiHost,
-	"CRONITOR_INGEST_URL":              varPingApiHost,
-	"MONITORIO_INGEST_URL":             varPingApiHost,
-	"CRONITOR_EXCLUDE_TEXT":            varExcludeText,
-	"CRONITOR_CONFIG":                  varConfig,
-	"CRONITOR_USERS":                   varUsers,
-	"CRONITOR_API_VERSION":             varApiVersion,
-	"CRONITOR_AUTH_MANAGED":            varAuthManaged,
-	"CRONITOR_MACHINE_CREDENTIAL_NAME": varMachineCredentialName,
+// legacyConfigKeys pairs a config file name with the setting it supplies. When
+// a file holds several names for one setting, the name listed last wins, so
+// each setting's names run from lowest precedence to highest, matching the
+// environment variable order in bindEnvVars.
+var legacyConfigKeys = [][2]string{
+	{"CRONITOR_API_KEY", varApiKey},
+	{"CRONITOR_ENV", varEnv},
+	{"CRONITOR_HOSTNAME", varHostname},
+	{"CRONITOR_LOG", varLog},
+	{"CRONITOR_INGEST_KEY", varPingApiKey},
+	{"MONITORIO_INGEST_KEY", varPingApiKey},
+	{"CRONITOR_PING_API_KEY", varPingApiKey},
+	{"CRONITOR_INGEST_URL", varPingApiHost},
+	{"CRONITOR_PING_API_HOST", varPingApiHost},
+	{"MONITORIO_INGEST_URL", varPingApiHost},
+	{"CRONITOR_EXCLUDE_TEXT", varExcludeText},
+	{"CRONITOR_CONFIG", varConfig},
+	{"CRONITOR_USERS", varUsers},
+	{"CRONITOR_API_VERSION", varApiVersion},
+	{"CRONITOR_AUTH_MANAGED", varAuthManaged},
+	{"CRONITOR_MACHINE_CREDENTIAL_NAME", varMachineCredentialName},
 }
 
 func bindEnvVars() {
@@ -197,10 +201,10 @@ func applyLegacyConfigDefaults(path string) {
 	if json.Unmarshal(data, &raw) != nil {
 		return
 	}
-	for legacyKey, primaryKey := range legacyConfigKeyMap {
+	for _, pair := range legacyConfigKeys {
 		for k, v := range raw {
-			if strings.EqualFold(k, legacyKey) && v != nil {
-				viper.SetDefault(primaryKey, v)
+			if strings.EqualFold(k, pair[0]) && v != nil {
+				viper.SetDefault(pair[1], v)
 			}
 		}
 	}

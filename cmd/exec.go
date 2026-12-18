@@ -421,10 +421,10 @@ func isStaleFile(file os.FileInfo) bool {
 }
 
 func logUploadKey() string {
-	if key := viper.GetString(varPingApiKey); key != "" {
+	if key := viper.GetString(varApiKey); key != "" {
 		return key
 	}
-	return viper.GetString(varApiKey)
+	return viper.GetString(varPingApiKey)
 }
 
 func shipLogData(tempFile *os.File, series string, wg *sync.WaitGroup) {
