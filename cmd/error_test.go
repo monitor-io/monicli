@@ -234,3 +234,80 @@ func TestErrorGetMalformedKeyHidesHTML(t *testing.T) {
 		t.Errorf("exit %d output:\n%s", code, output)
 	}
 }
+
+func TestErrorPluralAliases(t *testing.T) {
+	cases := []struct {
+		args []string
+		uri  string
+	}{
+		{[]string{"errors", "list"}, "/errors"},
+		{[]string{"errors", "events", "list", errorTestKey}, "/errors/" + errorTestKey + "/events"},
+		{[]string{"errors", "apps", "list"}, "/error-apps"},
+		{[]string{"errors", "sourcemaps", "list", errorTestApp}, "/error-apps/" + errorTestApp + "/sourcemaps"},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			mock := newErrorTest(t)
+			output, code, err := executeWithExit(tc.args...)
+			if err != nil || code != 0 {
+				t.Fatalf("exit %d err %v\n%s", code, err, output)
+			}
+			req := mock.LastRequest()
+			if mock.RequestCount() != 1 || req.Method != "GET" || req.RequestURI != tc.uri {
+				t.Errorf("got %d requests, last %s %s, want GET %s", mock.RequestCount(), req.Method, req.RequestURI, tc.uri)
+			}
+		})
+	}
+}
+
+func TestErrorAppCreateNameFlag(t *testing.T) {
+	t.Run("sends JSON with name", func(t *testing.T) {
+		mock := newErrorTest(t)
+		output, code, err := executeWithExit("error", "app", "create", "--name", "Billing API")
+		if err != nil || code != 0 {
+			t.Fatalf("exit %d err %v\n%s", code, err, output)
+		}
+		req := mock.LastRequest()
+		if mock.RequestCount() != 1 || req.Method != "POST" || req.RequestURI != "/error-apps" || req.Body != `{"name":"Billing API"}` {
+			t.Errorf("got %d requests, last %s %s %q", mock.RequestCount(), req.Method, req.RequestURI, req.Body)
+		}
+	})
+
+	t.Run("rejects name and data together", func(t *testing.T) {
+		mock := newErrorTest(t)
+		output, code, _ := executeWithExit("error", "app", "create", "--name", "Billing API", "--data", `{"name":"Other"}`)
+		if code != 1 || mock.RequestCount() != 0 || !strings.Contains(output, "not both") {
+			t.Errorf("exit %d, %d requests, output:\n%s", code, mock.RequestCount(), output)
+		}
+	})
+
+	t.Run("rejects empty name", func(t *testing.T) {
+		mock := newErrorTest(t)
+		output, code, _ := executeWithExit("error", "app", "create", "--name", "   ")
+		if code != 1 || mock.RequestCount() != 0 {
+			t.Errorf("exit %d, %d requests, output:\n%s", code, mock.RequestCount(), output)
+		}
+	})
+
+	t.Run("requires name or data", func(t *testing.T) {
+		mock := newErrorTest(t)
+		output, code, _ := executeWithExit("error", "app", "create")
+		if code != 1 || mock.RequestCount() != 0 {
+			t.Errorf("exit %d, %d requests, output:\n%s", code, mock.RequestCount(), output)
+		}
+	})
+}
+
+func TestSourcemapFormValidatesBeforeReadingFiles(t *testing.T) {
+	many := make([]string, 51)
+	for i := range many {
+		many[i] = "/nonexistent/file.js.map"
+	}
+	if _, _, err := sourcemapForm(many, nil, "1.0.0", ""); err == nil || !strings.Contains(err.Error(), "at most 50") {
+		t.Errorf("51 files err = %v, want max-files error before reading disk", err)
+	}
+
+	if _, _, err := sourcemapForm([]string{"/nonexistent/a.js.map", "/nonexistent/b.js.map"}, []string{"a.js"}, "1.0.0", ""); err == nil || !strings.Contains(err.Error(), "one --name per file") {
+		t.Errorf("mismatched names err = %v, want mismatched-names error before reading disk", err)
+	}
+}

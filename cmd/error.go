@@ -25,8 +25,9 @@ var (
 )
 
 var errorCmd = &cobra.Command{
-	Use:   "error",
-	Short: "Manage error tracking: error groups, events, Error Apps, and source maps",
+	Use:     "error",
+	Aliases: []string{"errors"},
+	Short:   "Manage error tracking: error groups, events, Error Apps, and source maps",
 	Long: `Manage error tracking for the Error Apps your SDKs report to.
 
 An Error App (app_<16 hex>) holds the ingest key an SDK sends errors with.
@@ -44,7 +45,7 @@ Examples:
   monicli error event list <error-key>
   monicli error event get <error-key> <event-id>
   monicli error app list
-  monicli error app create --data '{"name":"Billing API"}'
+  monicli error app create --name "Billing API"
   monicli error app rotate-key <app-key>
   monicli error sourcemap upload <app-key> dist/app.js.map --release 1.4.2
 
@@ -167,8 +168,9 @@ Examples:
 
 // --- EVENTS ---
 var errorEventCmd = &cobra.Command{
-	Use:   "event",
-	Short: "Read the events in an error group",
+	Use:     "event",
+	Aliases: []string{"events"},
+	Short:   "Read the events in an error group",
 	Long: `Read the events in an error group.
 
 Examples:
@@ -247,8 +249,9 @@ Examples:
 
 // --- ERROR APPS ---
 var errorAppCmd = &cobra.Command{
-	Use:   "app",
-	Short: "Manage Error Apps and their ingest keys",
+	Use:     "app",
+	Aliases: []string{"apps"},
+	Short:   "Manage Error Apps and their ingest keys",
 	Long: `Manage Error Apps. Configure an SDK with the app's ingest_key to send it errors.
 
 The list table masks ingest keys. --format json and the other commands print
@@ -259,7 +262,7 @@ written with --output are owner-only.
 Examples:
   monicli error app list
   monicli error app get <app-key>
-  monicli error app create --data '{"name":"Billing API"}'
+  monicli error app create --name "Billing API"
   monicli error app update <app-key> --data '{"allow_pings":false}'
   monicli error app rotate-key <app-key>
   monicli error app delete <app-key>`,
@@ -356,14 +359,34 @@ Fields:
                              errors (default true)
 
 Examples:
-  monicli error app create --data '{"name":"Billing API"}'
+  monicli error app create --name "Billing API"
   monicli error app create --data '{"name":"Web App","allow_pings":false}'
   monicli error app create --data '{"name":"Worker","create_monitor":false}' --output worker-app.json`,
 	Args: cobra.NoArgs,
 	Run: func(cmd *cobra.Command, args []string) {
-		body, ok := errorRequestBody()
-		if !ok {
+		var body []byte
+		hasName := cmd.Flags().Changed("name")
+		hasData := cmd.Flags().Changed("data") || errorData != ""
+		switch {
+		case hasName && hasData:
+			failAndExit("Use --name or --data, not both")
 			return
+		case hasName:
+			name, _ := cmd.Flags().GetString("name")
+			if strings.TrimSpace(name) == "" {
+				failAndExit("Name cannot be empty")
+				return
+			}
+			body, _ = json.Marshal(map[string]string{"name": name})
+		case !hasData:
+			failAndExit(`Name or data required. Use --name "Billing API" or --data '{...}'`)
+			return
+		default:
+			var ok bool
+			body, ok = errorRequestBody()
+			if !ok {
+				return
+			}
 		}
 		resp, err := lib.NewAPIClient(dev, log).POST("/error-apps", body, nil)
 		if errorResponseOK("create Error App", resp, err) {
@@ -452,8 +475,9 @@ Examples:
 
 // --- SOURCE MAPS ---
 var errorSourcemapCmd = &cobra.Command{
-	Use:   "sourcemap",
-	Short: "Manage an Error App's source maps",
+	Use:     "sourcemap",
+	Aliases: []string{"sourcemaps"},
+	Short:   "Manage an Error App's source maps",
 	Long: `Manage the source maps that turn minified JavaScript stack traces back into
 your original code.
 
@@ -535,7 +559,7 @@ Examples:
 
 		contentType, body, err := sourcemapForm(args[1:], names, release, debugID)
 		if err != nil {
-			failAndExit(fmt.Sprintf("Failed to read source map: %s", err))
+			failAndExit(fmt.Sprintf("Failed to upload source maps: %s", err))
 			return
 		}
 		resp, err := lib.NewAPIClient(dev, log).POSTForm(errorAppPath(args[0])+"/sourcemaps", contentType, body)
@@ -606,6 +630,7 @@ func init() {
 	for _, cmd := range []*cobra.Command{errorAppCreateCmd, errorAppUpdateCmd} {
 		cmd.Flags().StringVarP(&errorData, "data", "d", "", "JSON payload")
 	}
+	errorAppCreateCmd.Flags().String("name", "", "Error App name (shorthand for --data '{\"name\":\"...\"}')")
 	errorAppRotateKeyCmd.Flags().BoolVar(&errorYes, "yes", false, "Rotate without prompting")
 	errorAppDeleteCmd.Flags().BoolVar(&errorYes, "yes", false, "Delete without prompting")
 
@@ -720,6 +745,12 @@ func errorTime(s string) string {
 
 // sourcemapForm builds the multipart body for a source map upload.
 func sourcemapForm(paths, names []string, release, debugID string) (contentType string, body []byte, err error) {
+	if len(paths) > 50 {
+		return "", nil, fmt.Errorf("at most 50 source maps can be uploaded per command (got %d)", len(paths))
+	}
+	if len(names) > 0 && len(names) != len(paths) {
+		return "", nil, fmt.Errorf("pass one --name per file (%d names for %d files), or omit --name", len(names), len(paths))
+	}
 	var buf bytes.Buffer
 	form := multipart.NewWriter(&buf)
 	for _, path := range paths {

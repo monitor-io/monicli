@@ -95,7 +95,7 @@ SHELL=/etc/monicli/shell
 
 ### API Resources
 
-Manage Monitor.io resources directly from the command line. Both singular and plural resource names are supported (e.g. `monicli monitor list` and `monicli monitors list`), except `monicli error`, which is singular only.
+Manage Monitor.io resources directly from the command line. Both singular and plural resource names are supported (e.g. `monicli monitor list` and `monicli monitors list`).
 
 #### Monitors
 
@@ -235,7 +235,7 @@ monicli error event get <error-key> <event-id>
 monicli error app list                                        # Table masks each ingest key
 monicli error app list --format json                          # Prints full ingest keys
 monicli error app get <app-key>
-monicli error app create -d '{"name":"Billing API"}'
+monicli error app create --name "Billing API"
 monicli error app create -d '{"name":"Web App","allow_pings":false}' -o web-app.json
 monicli error app update <app-key> -d '{"filter_browser_extensions":false}'
 monicli error app rotate-key <app-key>                        # Old key stops working; asks first, --yes skips
@@ -282,7 +282,7 @@ monicli apikey update <key> --scope monitor:read              # Replaces the sco
 monicli apikey delete <key>                                   # Asks first; --yes skips
 ```
 
-**Aliases:** `monitors` → `monitor`, `statuspages` → `statuspage`, `issues` → `issue`, `groups` → `group`, `sites` → `site`, `env` / `envs` / `environments` → `environment`, `notifications` → `notification`, `integrations` → `integration`, `teams` → `team`, `apikeys` / `keys` → `apikey`, `maint` → `maintenance`, `metrics` → `metric`
+**Aliases:** `monitors` → `monitor`, `statuspages` → `statuspage`, `issues` → `issue`, `errors` → `error`, `groups` → `group`, `sites` → `site`, `env` / `envs` / `environments` → `environment`, `notifications` → `notification`, `integrations` → `integration`, `teams` → `team`, `apikeys` / `keys` → `apikey`, `maint` → `maintenance`, `metrics` → `metric`
 
 ### Common Flags
 

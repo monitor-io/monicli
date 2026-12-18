@@ -314,7 +314,7 @@ func TestREADMEExamplesUseRealFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prefixes := []string{"monicli auth ", "monicli environment ", "monicli notification ", "monicli team ", "monicli apikey ", "monicli error ", "monicli issue ", "monicli maintenance ", "monicli site ", "monicli statuspage ", "monicli monitor ", "monicli monitors "}
+	prefixes := []string{"monicli auth ", "monicli environment ", "monicli notification ", "monicli team ", "monicli apikey ", "monicli error ", "monicli errors ", "monicli issue ", "monicli maintenance ", "monicli site ", "monicli statuspage ", "monicli monitor ", "monicli monitors "}
 	for _, line := range strings.Split(string(data), "\n") {
 		for _, prefix := range prefixes {
 			if strings.HasPrefix(line, prefix) {
