@@ -251,8 +251,10 @@ var errorAppCmd = &cobra.Command{
 	Short: "Manage Error Apps and their ingest keys",
 	Long: `Manage Error Apps. Configure an SDK with the app's ingest_key to send it errors.
 
-The API shortens ingest keys to their first and last 4 characters unless your
-API key has the errors:write scope. Files written with --output are owner-only.
+The list table masks ingest keys. --format json and the other commands print
+them as the API returns them: in full when your API key has the errors:write
+scope, and shortened to the first and last 4 characters when it does not. Files
+written with --output are owner-only.
 
 Examples:
   monicli error app list
@@ -269,7 +271,8 @@ Examples:
 var errorAppListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Error Apps",
-	Long: `List Error Apps, newest first.
+	Long: `List Error Apps, newest first. The table masks each ingest key; --format json
+prints them in full when your API key has the errors:write scope.
 
 Examples:
   monicli error app list
@@ -309,7 +312,12 @@ Examples:
 			if app.LastEventAt != "" {
 				lastEvent = errorTime(app.LastEventAt)
 			}
-			table.Rows = append(table.Rows, []string{errorCell(app.Name), app.Key, app.IngestKey, pings, lastEvent})
+			ingestKey := app.IngestKey
+			// Without errors:write the API has shortened the key itself.
+			if !strings.Contains(ingestKey, "…") {
+				ingestKey = maskAPIKey(ingestKey)
+			}
+			table.Rows = append(table.Rows, []string{errorCell(app.Name), app.Key, ingestKey, pings, lastEvent})
 		}
 		writeSecretOutput(errorOutput, table.Render()+result.footer("Error Apps"))
 	},

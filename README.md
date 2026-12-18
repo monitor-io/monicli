@@ -232,7 +232,8 @@ monicli error event list <error-key> --limit 20
 monicli error event get <error-key> <event-id>
 
 # Error Apps
-monicli error app list
+monicli error app list                                        # Table masks each ingest key
+monicli error app list --format json                          # Prints full ingest keys
 monicli error app get <app-key>
 monicli error app create -d '{"name":"Billing API"}'
 monicli error app create -d '{"name":"Web App","allow_pings":false}' -o web-app.json

@@ -115,6 +115,30 @@ func TestErrorListTableDropsTerminalEscapes(t *testing.T) {
 	}
 }
 
+func TestErrorAppListTableMasksIngestKeys(t *testing.T) {
+	mock := newErrorTest(t)
+	body := `{"page":1,"page_count":1,"total_count":2,"data":[
+		{"key":"` + errorTestApp + `","name":"Full","ingest_key":"` + errorTestIngestKey + `"},
+		{"key":"app_fedcba9876543210","name":"Shortened by the API","ingest_key":"abcd…wxyz"}]}`
+	mock.On("GET", "/error-apps", 200, body)
+
+	table, code, err := executeWithExit("error", "app", "list")
+	if err != nil || code != 0 {
+		t.Fatalf("exit %d err %v\n%s", code, err, table)
+	}
+	if strings.Contains(table, errorTestIngestKey) || !strings.Contains(table, "0123…cdef") || !strings.Contains(table, "abcd…wxyz") {
+		t.Errorf("expected masked ingest keys in table:\n%s", table)
+	}
+
+	jsonOutput, code, err := executeWithExit("error", "app", "list", "--format", "json")
+	if err != nil || code != 0 {
+		t.Fatalf("exit %d err %v\n%s", code, err, jsonOutput)
+	}
+	if strings.TrimSpace(jsonOutput) != strings.TrimSpace(FormatJSON([]byte(body))) {
+		t.Errorf("expected the raw response as JSON, got:\n%s", jsonOutput)
+	}
+}
+
 func TestErrorAppDestructiveCommandsNeedConfirmation(t *testing.T) {
 	for _, action := range []string{"rotate-key", "delete"} {
 		mock := newErrorTest(t)
