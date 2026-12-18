@@ -27,7 +27,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-var Version string = "34.2.0"
+var Version string = "34.3.0"
 
 var cfgFile string
 var userAgent string
