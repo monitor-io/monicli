@@ -70,6 +70,10 @@ func NewAPIClient(isDev bool, logger func(string)) *APIClient {
 
 // Request makes a generic API request
 func (c *APIClient) Request(method, endpoint string, body []byte, queryParams map[string]string) (*APIResponse, error) {
+	return c.send(method, endpoint, "application/json", body, queryParams)
+}
+
+func (c *APIClient) send(method, endpoint, contentType string, body []byte, queryParams map[string]string) (*APIResponse, error) {
 	// Build URL with query parameters
 	reqURL := fmt.Sprintf("%s%s", c.BaseURL, endpoint)
 	if len(queryParams) > 0 {
@@ -89,7 +93,11 @@ func (c *APIClient) Request(method, endpoint string, body []byte, queryParams ma
 	var bodyReader io.Reader
 	if body != nil {
 		bodyReader = bytes.NewReader(body)
-		c.log(fmt.Sprintf("Request Body: %s", string(body)))
+		if contentType == "application/json" {
+			c.log(fmt.Sprintf("Request Body: %s", string(body)))
+		} else {
+			c.log(fmt.Sprintf("Request Body: %d bytes", len(body)))
+		}
 	}
 
 	req, err := http.NewRequest(method, reqURL, bodyReader)
@@ -105,7 +113,7 @@ func (c *APIClient) Request(method, endpoint string, body []byte, queryParams ma
 	req.SetBasicAuth(apiKey, "")
 
 	// Set headers
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("User-Agent", c.UserAgent)
 	if apiVersion := GetConfigString("MONITORIO_API_VERSION", "CRONITOR_API_VERSION"); apiVersion != "" {
 		req.Header.Set("Cronitor-Version", apiVersion)
@@ -144,6 +152,11 @@ func (c *APIClient) GET(endpoint string, queryParams map[string]string) (*APIRes
 // POST makes a POST request
 func (c *APIClient) POST(endpoint string, body []byte, queryParams map[string]string) (*APIResponse, error) {
 	return c.Request("POST", endpoint, body, queryParams)
+}
+
+// POSTForm makes a POST request with an encoded form body, such as a multipart file upload
+func (c *APIClient) POSTForm(endpoint, contentType string, body []byte) (*APIResponse, error) {
+	return c.send("POST", endpoint, contentType, body, nil)
 }
 
 // PUT makes a PUT request

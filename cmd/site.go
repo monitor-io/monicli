@@ -499,6 +499,8 @@ var siteErrorsCmd = &cobra.Command{
 	Short:   "Manage JavaScript errors",
 	Long: `Manage JavaScript errors collected from RUM sites.
 
+Errors that an SDK sends to an Error App are separate: use 'monicli error'.
+
 For grouped error analytics, use: monicli site query --site my-site --type error_groups --metric message,error_type,error_count,last_seen
 
 Examples:
